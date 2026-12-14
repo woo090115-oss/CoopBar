@@ -3,7 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>같이의 가치 in 협조bar</title>
+  <meta name="description" content="DHI모자이크 학술제 · 12월 23일(수) M316 · 두 명이 한 팀으로 퀴즈를 풀고, 짝을 위한 음료를 만들어요. 무료 부스.">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ko_KR">
+  <meta property="og:site_name" content="같이의 가치 in VoT">
+  <meta property="og:title" content="같이의 가치 in VoT">
+  <meta property="og:description" content="12월 23일(수) M316 · 두 명이 한 팀, 짝을 위한 음료를 만들어요 · 무료 부스">
+  <meta property="og:url" content="https://woo090115-oss.github.io/CoopBar/">
+  <meta name="twitter:card" content="summary">
+  <meta name="theme-color" content="#391214">
+  <title>같이의 가치 in VoT</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
   <link rel="stylesheet" href="style.css">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -20,6 +29,8 @@
       <a href="#recipe" data-tab="recipe">레시피</a>
       <a href="#reserve" data-tab="reserve">예약</a>
       <a href="#board" data-tab="board">접수 현황</a>
+      <a href="#qna" data-tab="qna">Q&amp;A</a>
+      <a href="#review" data-tab="review">리뷰</a>
     </nav>
     <div class="util">
       <button class="link" id="btnAdmin">관리자로 들어가기</button>
@@ -54,6 +65,7 @@
         <div class="about">
           <p>두 명이 한 팀으로 들어와요. 협동조합 활동과 사회적기업에 관한 퀴즈를 맞혀서 음료 재료를 얻고, <b>짝을 위한 음료</b>를 직접 만들어요. 다 만들면 음료 이름과 담은 의미를 소개하면서 건네고, 같이 마셔요.</p>
           <p><b class="blue">무료 부스</b>예요. 자세한 진행 방법은 <a href="#tutorial">튜토리얼</a>에 있어요.</p>
+          <p><a class="btn-blue" href="#qna">질문하러 가기</a></p>
         </div>
 
         <div class="sec-head">
@@ -153,6 +165,47 @@
         <div class="admin-only reset-row">
           <button class="link danger" id="btnReset">예약 기록 전체 지우기</button>
         </div>
+      </div>
+    </section>
+
+    <!-- Q&A -->
+    <section id="qna" class="page">
+      <div class="wrap">
+        <h1 class="headline">Q&amp;A.</h1>
+        <p class="lead">부스에 대해 궁금한 건 누구나 물어볼 수 있어요. 답변은 운영진이 달아요.</p>
+
+        <form class="post-form" id="qnaForm">
+          <label class="fld"><span>분류</span><select id="qCat"></select></label>
+          <label class="fld"><span>질문</span><textarea id="qText" maxlength="200" rows="3" placeholder="궁금한 점을 적어 주세요 (200자까지)"></textarea></label>
+          <label class="fld"><span>이름 (안 써도 돼요)</span><input type="text" id="qName" maxlength="10" autocomplete="off"></label>
+          <p class="err" id="qErr" hidden></p>
+          <button type="submit" class="btn-blue">질문 올리기</button>
+        </form>
+
+        <div class="qcats" id="qnaCats"></div>
+        <div id="qnaList"></div>
+      </div>
+    </section>
+
+    <!-- 리뷰 -->
+    <section id="review" class="page">
+      <div class="wrap">
+        <h1 class="headline">리뷰.</h1>
+        <p class="lead">부스에서 만든 음료 사진과 짧은 후기를 남겨 주세요.</p>
+
+        <form class="post-form" id="rvForm">
+          <label class="rv-pick" id="rvPick">
+            <img id="rvPreview" alt="" hidden>
+            <span id="rvPickTxt">음료 사진 고르기</span>
+            <input type="file" id="rvFile" accept="image/*">
+          </label>
+          <label class="fld"><span>후기</span><textarea id="rvText" maxlength="150" rows="3" placeholder="짧은 후기 (150자까지)"></textarea></label>
+          <label class="fld"><span>이름 (안 써도 돼요)</span><input type="text" id="rvName" maxlength="10" autocomplete="off"></label>
+          <p class="err" id="rvErr" hidden></p>
+          <button type="submit" class="btn-blue" id="rvSubmit">리뷰 올리기</button>
+        </form>
+
+        <div class="reviews" id="rvList"></div>
       </div>
     </section>
   </main>

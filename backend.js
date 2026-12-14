@@ -6,6 +6,8 @@
     rounds/{번호}   : { override, slots[팀수], rejected[] }
     settings/main  : { bartenders[{id,nickname}], videos[{id,title,url}] }
     assets/{이름}   : { data(사진 dataURL) }
+    qna/{id}       : { cat, q, a, name, pinned, order, at }
+    reviews/{id}   : { img(사진 dataURL), text, name, pinned, order, at }
 */
 const Backend = (() => {
   const C = CONFIG;
@@ -13,7 +15,9 @@ const Backend = (() => {
   const LKEY = "gatchi-bar-v2";
   const AKEY = (k) => "gatchi-bar-asset-" + k;
   const listeners = new Set();
-  const data = { rounds: {}, settings: { bartenders: [], videos: [] }, assets: {} };
+  const data = { rounds: {}, settings: { bartenders: [], videos: [] }, assets: {}, qna: [], reviews: [] };
+  const COLS = ["qna", "reviews"];
+  const rid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
   let mode = "local";
   let fb = null; // { db, fs }
 
@@ -49,6 +53,7 @@ const Backend = (() => {
     s = s || {};
     C.rounds.forEach((r) => (data.rounds[r.no] = normRound(s.rounds && s.rounds[r.no])));
     data.settings = normSettings(s.settings);
+    COLS.forEach((c) => (data[c] = Array.isArray(s[c]) ? s[c] : []));
     data.assets = {};
     try {
       for (let i = 0; i < localStorage.length; i++) {
@@ -58,7 +63,7 @@ const Backend = (() => {
     } catch (e) {}
   }
   function localSave() {
-    return ls.set(LKEY, JSON.stringify({ rounds: data.rounds, settings: data.settings }));
+    return ls.set(LKEY, JSON.stringify({ rounds: data.rounds, settings: data.settings, qna: data.qna, reviews: data.reviews }));
   }
 
   /* ---------- Firebase ---------- */
@@ -72,7 +77,7 @@ const Backend = (() => {
     C.rounds.forEach((r) => (data.rounds[r.no] = normRound()));
     let first = 0;
     await new Promise((ready) => {
-      const done = () => { if (++first === 3) ready(); };
+      const done = () => { if (++first === 3 + COLS.length) ready(); };
       let a = false, b = false, c = false;
       fs.onSnapshot(fs.collection(db, "rounds"), (snap) => {
         snap.forEach((d) => (data.rounds[d.id] = normRound(d.data())));
@@ -87,6 +92,15 @@ const Backend = (() => {
         snap.forEach((d) => { if (d.data().data) data.assets[d.id] = d.data().data; });
         if (!c) { c = true; done(); } else emit();
       }, (e) => { console.error(e); if (!c) { c = true; done(); } });
+      COLS.forEach((col) => {
+        let f = false;
+        fs.onSnapshot(fs.collection(db, col), (snap) => {
+          const arr = [];
+          snap.forEach((d) => arr.push(Object.assign({}, d.data(), { id: d.id })));
+          data[col] = arr;
+          if (!f) { f = true; done(); } else emit();
+        }, (e) => { console.error(e); if (!f) { f = true; done(); } });
+      });
     });
   }
 
@@ -177,6 +191,47 @@ const Backend = (() => {
         ls.del(AKEY(key));
         delete data.assets[key];
       }
+      emit();
+      return { ok: true };
+    },
+
+    /* Q&A·리뷰 글 (col = "qna" | "reviews") */
+    async addItem(col, obj) {
+      const now = Date.now();
+      const item = Object.assign({}, obj, { at: now, order: now, pinned: false });
+      if (mode === "firebase") {
+        const { db, fs } = fb;
+        await fs.addDoc(fs.collection(db, col), item);
+        return { ok: true };
+      }
+      localLoad();
+      data[col].push(Object.assign(item, { id: rid() }));
+      if (!localSave()) { localLoad(); return { ok: false, msg: "저장 공간이 부족해요" }; }
+      emit();
+      return { ok: true };
+    },
+    async updateItem(col, id, patch) {
+      if (mode === "firebase") {
+        const { db, fs } = fb;
+        await fs.updateDoc(fs.doc(db, col, id), patch);
+        return { ok: true };
+      }
+      localLoad();
+      const it = data[col].find((x) => x.id === id);
+      if (it) Object.assign(it, patch);
+      if (!localSave()) { localLoad(); return { ok: false, msg: "저장 공간이 부족해요" }; }
+      emit();
+      return { ok: true };
+    },
+    async deleteItem(col, id) {
+      if (mode === "firebase") {
+        const { db, fs } = fb;
+        await fs.deleteDoc(fs.doc(db, col, id));
+        return { ok: true };
+      }
+      localLoad();
+      data[col] = data[col].filter((x) => x.id !== id);
+      localSave();
       emit();
       return { ok: true };
     },

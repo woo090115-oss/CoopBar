@@ -1,4 +1,4 @@
-/* 같이의 가치 in 협조bar — 화면 동작. 내용 수정은 config.js, 저장은 backend.js */
+/* 같이의 가치 in VoT — 화면 동작. 내용 수정은 config.js, 저장은 backend.js */
 (async function () {
   const C = CONFIG;
   const B = Backend;
@@ -48,12 +48,15 @@
   $("#footInfo").textContent = [C.date, C.hours, C.room].filter(Boolean).join(" · ");
 
   /* ---------- 탭 ---------- */
-  const TABS = ["intro", "tutorial", "recipe", "reserve", "board"];
+  const TABS = ["intro", "tutorial", "recipe", "reserve", "board", "qna", "review"];
   function showTab() {
     const id = (location.hash || "#intro").slice(1);
     const valid = TABS.includes(id) ? id : "intro";
     document.querySelectorAll(".page").forEach((p) => p.classList.toggle("on", p.id === valid));
     document.querySelectorAll("[data-tab]").forEach((a) => a.classList.toggle("on", a.dataset.tab === valid));
+    // 폰에서 메뉴가 옆으로 넘칠 때 지금 탭이 보이게
+    const nav = document.querySelector(".nav"), on = nav && nav.querySelector("a.on");
+    if (nav && on && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = Math.max(0, on.offsetLeft - nav.offsetLeft - nav.clientWidth / 2 + on.offsetWidth / 2);
     requestAnimationFrame(() => window.scrollTo(0, 0));
   }
   window.addEventListener("hashchange", showTab);
@@ -647,13 +650,190 @@
   $("#btnBig").addEventListener("click", () => { renderBig(); $("#big").hidden = false; });
   $("#bigClose").addEventListener("click", () => ($("#big").hidden = true));
 
+  /* ---------- Q&A · 리뷰 공통 ---------- */
+  const sortPosts = (arr) =>
+    arr.slice().sort((x, y) => (y.pinned ? 1 : 0) - (x.pinned ? 1 : 0) || (y.order || 0) - (x.order || 0));
+  const dateTxt = (t) => { if (!t) return ""; const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  function postTools(x) {
+    if (!admin) return "";
+    return `<button type="button" class="link" data-act="pin">${x.pinned ? "고정 풀기" : "맨 위 고정"}</button>
+      <button type="button" class="link" data-act="up">위로</button>
+      <button type="button" class="link" data-act="down">아래로</button>
+      <button type="button" class="link danger" data-act="del">삭제</button>`;
+  }
+  // 보이는 목록 안에서 바로 위·아래 글과 자리 바꾸기 (고정 글끼리, 일반 글끼리만)
+  async function movePost(col, list, id, dir) {
+    const i = list.findIndex((x) => x.id === id), j = i + dir;
+    if (i < 0 || j < 0 || j >= list.length || !!list[i].pinned !== !!list[j].pinned) {
+      toast(dir < 0 ? "더 위로 갈 수 없어요" : "더 아래로 갈 수 없어요");
+      return;
+    }
+    const oa = list[i].order || 0, ob = list[j].order || 0;
+    const na = oa === ob ? ob - dir : ob;
+    await B.updateItem(col, list[i].id, { order: na });
+    await B.updateItem(col, list[j].id, { order: oa });
+  }
+  async function postAct(col, list, id, act, btn) {
+    const x = list.find((p) => p.id === id);
+    if (!x) return;
+    try {
+      if (act === "pin") { await B.updateItem(col, id, { pinned: !x.pinned, order: Date.now() }); toast(x.pinned ? "고정을 풀었어요" : "맨 위에 고정했어요"); }
+      else if (act === "up") await movePost(col, list, id, -1);
+      else if (act === "down") await movePost(col, list, id, 1);
+      else if (act === "del") confirmTwice(btn, "한 번 더 누르면 삭제", async () => { await B.deleteItem(col, id); toast("삭제했어요"); });
+    } catch (err) { console.error(err); toast("저장하지 못했어요. 다시 해 주세요"); }
+  }
+  const tooFast = (key, sec) => {
+    const last = Number(ls.get(key) || 0);
+    return Date.now() - last < sec * 1000 ? Math.ceil((sec * 1000 - (Date.now() - last)) / 1000) : 0;
+  };
+
+  /* ---------- Q&A ---------- */
+  const QCATS = C.qnaCategories && C.qnaCategories.length ? C.qnaCategories : ["기타"];
+  const catOf = (x) => (QCATS.includes(x.cat) ? x.cat : QCATS[QCATS.length - 1]);
+  let qCat = "전체";
+  let qView = [];
+  $("#qCat").innerHTML = QCATS.map((c) => `<option>${esc(c)}</option>`).join("");
+  function renderQna() {
+    const all = sortPosts(B.data.qna);
+    $("#qnaCats").innerHTML = ["전체", ...QCATS]
+      .map((c) => {
+        const n = c === "전체" ? all.length : all.filter((x) => catOf(x) === c).length;
+        return `<button type="button" class="qcat${c === qCat ? " on" : ""}" data-qcat="${esc(c)}">${esc(c)} <small>${n}</small></button>`;
+      })
+      .join("");
+    qView = qCat === "전체" ? all : all.filter((x) => catOf(x) === qCat);
+    $("#qnaList").innerHTML = qView.length
+      ? qView
+          .map((x) => `<article class="qa${x.pinned ? " pinned" : ""}" data-id="${esc(x.id)}">
+        <div class="post-meta">${x.pinned ? '<span class="pin-badge">고정</span>' : ""}<span class="qa-cat">${esc(catOf(x))}</span>${x.name ? `<span>${esc(x.name)}</span>` : ""}<span>${dateTxt(x.at)}</span></div>
+        <p class="qa-q"><b>Q.</b> ${esc(x.q)}</p>
+        ${x.a ? `<p class="qa-a"><b>A.</b> ${esc(x.a)}</p>` : `<p class="qa-a wait">답변을 준비하고 있어요</p>`}
+        ${admin ? `<div class="qa-admin">
+          <textarea class="qa-ans" maxlength="500" rows="2" placeholder="답변 쓰기 (500자까지)">${esc(x.a || "")}</textarea>
+          <div class="post-tools">
+            <button type="button" class="btn-blue sm" data-act="answer">답변 저장</button>
+            <select data-act="cat">${QCATS.map((c) => `<option${c === catOf(x) ? " selected" : ""}>${esc(c)}</option>`).join("")}</select>
+            ${postTools(x)}
+          </div></div>` : ""}
+      </article>`)
+          .join("")
+      : `<p class="empty-msg">${qCat === "전체" ? "아직 질문이 없어요. 첫 질문을 남겨 주세요." : "이 분류에는 아직 질문이 없어요."}</p>`;
+  }
+  $("#qnaCats").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-qcat]");
+    if (!b) return;
+    qCat = b.dataset.qcat;
+    renderQna();
+  });
+  $("#qnaList").addEventListener("click", async (e) => {
+    const btn = e.target.closest("button[data-act]");
+    if (!btn || !admin) return;
+    const id = btn.closest(".qa").dataset.id;
+    if (btn.dataset.act === "answer") {
+      const v = btn.closest(".qa").querySelector(".qa-ans").value.trim();
+      try { await B.updateItem("qna", id, { a: v }); toast(v ? "답변을 저장했어요" : "답변을 지웠어요"); }
+      catch (err) { console.error(err); toast("저장하지 못했어요. 다시 해 주세요"); }
+      return;
+    }
+    postAct("qna", qView, id, btn.dataset.act, btn);
+  });
+  $("#qnaList").addEventListener("change", async (e) => {
+    const s = e.target.closest("select[data-act=cat]");
+    if (!s || !admin) return;
+    try { await B.updateItem("qna", s.closest(".qa").dataset.id, { cat: s.value }); toast("분류를 바꿨어요"); }
+    catch (err) { console.error(err); toast("저장하지 못했어요"); }
+  });
+  $("#qnaForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const err = (m) => { $("#qErr").textContent = m; $("#qErr").hidden = !m; };
+    const q = $("#qText").value.trim();
+    const name = $("#qName").value.trim();
+    if (q.length < 5) return err("질문을 5자 이상 적어 주세요");
+    const wait = tooFast("gatchi-bar-last-q", 30);
+    if (wait) return err(`${wait}초 뒤에 다시 올릴 수 있어요`);
+    err("");
+    try {
+      const r = await B.addItem("qna", { cat: $("#qCat").value, q, name, a: "", dev: DEV });
+      if (!r.ok) return err(r.msg);
+      ls.set("gatchi-bar-last-q", String(Date.now()));
+      $("#qText").value = "";
+      qCat = "전체";
+      renderQna();
+      toast("질문을 올렸어요. 답변이 달리면 여기서 볼 수 있어요");
+    } catch (ex) { console.error(ex); err("올리지 못했어요. 다시 해 주세요"); }
+  });
+
+  /* ---------- 리뷰 ---------- */
+  let rvView = [];
+  let rvImg = "";
+  function renderReviews() {
+    rvView = sortPosts(B.data.reviews);
+    $("#rvList").innerHTML = rvView.length
+      ? rvView
+          .map((x) => `<article class="rv${x.pinned ? " pinned" : ""}" data-id="${esc(x.id)}">
+        <figure class="rv-ph">${x.img ? `<img src="${esc(x.img)}" alt="" loading="lazy">` : ""}</figure>
+        <div class="rv-body">
+          <div class="post-meta">${x.pinned ? '<span class="pin-badge">고정</span>' : ""}${x.name ? `<span>${esc(x.name)}</span>` : ""}<span>${dateTxt(x.at)}</span></div>
+          <p class="rv-text">${esc(x.text)}</p>
+          ${admin ? `<div class="post-tools">${postTools(x)}</div>` : ""}
+        </div>
+      </article>`)
+          .join("")
+      : `<p class="empty-msg">아직 리뷰가 없어요. 부스를 다녀왔다면 첫 리뷰를 남겨 주세요.</p>`;
+  }
+  $("#rvList").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-act]");
+    if (!btn || !admin) return;
+    postAct("reviews", rvView, btn.closest(".rv").dataset.id, btn.dataset.act, btn);
+  });
+  $("#rvFile").addEventListener("change", async () => {
+    const f = $("#rvFile").files[0];
+    if (!f) return;
+    $("#rvPickTxt").textContent = "사진 준비 중…";
+    try {
+      rvImg = await shrink(f, 900);
+      $("#rvPreview").src = rvImg;
+      $("#rvPreview").hidden = false;
+      $("#rvPickTxt").textContent = "다른 사진으로 바꾸기";
+    } catch (err) {
+      rvImg = "";
+      $("#rvPreview").hidden = true;
+      $("#rvPickTxt").textContent = "음료 사진 고르기";
+      toast("사진을 읽지 못했어요. JPG나 PNG로 다시 골라 주세요");
+    }
+  });
+  $("#rvForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const err = (m) => { $("#rvErr").textContent = m; $("#rvErr").hidden = !m; };
+    const text = $("#rvText").value.trim();
+    const name = $("#rvName").value.trim();
+    if (!rvImg) return err("음료 사진을 골라 주세요");
+    if (text.length < 2) return err("후기를 2자 이상 적어 주세요");
+    const wait = tooFast("gatchi-bar-last-rv", 60);
+    if (wait) return err(`${wait}초 뒤에 다시 올릴 수 있어요`);
+    err("");
+    $("#rvSubmit").disabled = true;
+    try {
+      const r = await B.addItem("reviews", { img: rvImg, text, name, dev: DEV });
+      if (!r.ok) return err(r.msg);
+      ls.set("gatchi-bar-last-rv", String(Date.now()));
+      rvImg = "";
+      $("#rvForm").reset();
+      $("#rvPreview").hidden = true;
+      $("#rvPickTxt").textContent = "음료 사진 고르기";
+      toast("리뷰를 올렸어요. 고마워요!");
+    } catch (ex) { console.error(ex); err("올리지 못했어요. 사진이 너무 크면 다른 사진으로 해 주세요"); }
+    finally { $("#rvSubmit").disabled = false; }
+  });
+
   /* ---------- 관리자 ---------- */
   const ADMIN_KEY = "gatchi-bar-admin";
   function setAdmin(on) {
     admin = on;
     document.body.classList.toggle("admin", on);
     $("#btnAdmin").textContent = on ? "관리자 나가기" : "관리자로 들어가기";
-    $("#adminStrip").textContent = "관리자 모드 · 바텐더 사진·닉네임, 영상, 사진 칸을 고칠 수 있어요 · 접수 현황에서 예약 관리·반려";
+    $("#adminStrip").textContent = "관리자 모드 · 바텐더·영상·사진 칸 수정 · 접수 현황에서 예약 관리 · Q&A 답변 · 글 고정·순서·삭제";
     try { on ? sessionStorage.setItem(ADMIN_KEY, "1") : sessionStorage.removeItem(ADMIN_KEY); } catch (e) {}
     renderAll();
   }
@@ -680,7 +860,7 @@
   /* ---------- 그리기 ---------- */
   const typing = () => {
     const a = document.activeElement;
-    return a && (a.tagName === "INPUT" || a.tagName === "SELECT") && !a.closest(".modal");
+    return a && (a.tagName === "INPUT" || a.tagName === "SELECT" || a.tagName === "TEXTAREA") && !a.closest(".modal");
   };
   // 바뀐 게 없으면 다시 안 그림 (예약이 들어올 때 영상이 다시 로딩되지 않게)
   const memo = {};
@@ -699,6 +879,8 @@
     once("mood", admin + assetSig(["mood1", "mood2", "mood3"]), renderMood);
     once("vid", JSON.stringify(S.videos), renderVideos);
     once("rec", admin + assetSig(C.recipes.map((r) => r.image)), renderRecipes);
+    once("qna", admin + qCat + JSON.stringify(B.data.qna), renderQna);
+    once("rv", admin + JSON.stringify(B.data.reviews.map((r) => [r.id, r.order, r.pinned, r.text, r.name, (r.img || "").length])), renderReviews);
     renderMine();
     renderTickets();
     renderNow();
@@ -707,13 +889,13 @@
     if (!$("#big").hidden) renderBig();
   }
   let pending = false;
-  document.addEventListener("focusout", () => setTimeout(() => { if (pending && !typing()) renderAll(); }, 50));
+  document.addEventListener("focusout", () => setTimeout(() => { if (pending && !typing()) renderAll(); }, 300));
 
   // 데이터 불러오기
   document.body.classList.add("loading");
   await B.init();
   document.body.classList.remove("loading");
-  try { if (sessionStorage.getItem(ADMIN_KEY) === "1") { admin = true; document.body.classList.add("admin"); $("#btnAdmin").textContent = "관리자 나가기"; $("#adminStrip").textContent = "관리자 모드 · 바텐더 사진·닉네임, 영상, 사진 칸을 고칠 수 있어요 · 접수 현황에서 예약 관리·반려"; } } catch (e) {}
+  try { if (sessionStorage.getItem(ADMIN_KEY) === "1") { admin = true; document.body.classList.add("admin"); $("#btnAdmin").textContent = "관리자 나가기"; $("#adminStrip").textContent = "관리자 모드 · 바텐더·영상·사진 칸 수정 · 접수 현황에서 예약 관리 · Q&A 답변 · 글 고정·순서·삭제"; } } catch (e) {}
   B.subscribe(() => renderAll());
   renderAll(true);
 
