@@ -1,0 +1,731 @@
+/* 같이의 가치 in 협조bar — 화면 동작. 내용 수정은 config.js, 저장은 backend.js */
+(async function () {
+  const C = CONFIG;
+  const B = Backend;
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) =>
+    String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const orTBD = (v) => (v ? esc(v) : '<span class="tbd">미정</span>');
+  const rid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+  const pad = (n) => String(n).padStart(2, "0");
+  const ls = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+  };
+
+  // 이 기기 표시 (예약 1팀 제한·내 예약 찾기용)
+  let DEV = ls.get("gatchi-bar-device");
+  if (!DEV) { DEV = rid(); ls.set("gatchi-bar-device", DEV); }
+
+  let toastTimer;
+  function toast(msg) {
+    const t = $("#toast");
+    t.textContent = msg;
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => (t.hidden = true), 3500);
+  }
+  // 두 번 눌러야 실행되는 버튼 (지우기·반려 등)
+  const armed = new Map();
+  function confirmTwice(btn, label, doIt) {
+    const k = btn.dataset.armKey || (btn.dataset.armKey = rid());
+    if (armed.get(k)) { armed.delete(k); doIt(); return; }
+    armed.set(k, true);
+    const old = btn.textContent;
+    btn.textContent = label;
+    btn.classList.add("armed");
+    setTimeout(() => { if (armed.get(k)) { armed.delete(k); btn.textContent = old; btn.classList.remove("armed"); } }, 3000);
+  }
+
+  /* ---------- 고정 텍스트 ---------- */
+  document.querySelectorAll("[data-cfg]").forEach((el) => {
+    const v = C[el.dataset.cfg];
+    if (v) el.textContent = v;
+    else el.hidden = true;
+  });
+  document.title = C.name;
+  $("#introEyebrow").textContent = [C.festival, C.date, C.room].filter(Boolean).join(" · ");
+  $("#footInfo").textContent = [C.date, C.hours, C.room].filter(Boolean).join(" · ");
+
+  /* ---------- 탭 ---------- */
+  const TABS = ["intro", "tutorial", "recipe", "reserve", "board"];
+  function showTab() {
+    const id = (location.hash || "#intro").slice(1);
+    const valid = TABS.includes(id) ? id : "intro";
+    document.querySelectorAll(".page").forEach((p) => p.classList.toggle("on", p.id === valid));
+    document.querySelectorAll("[data-tab]").forEach((a) => a.classList.toggle("on", a.dataset.tab === valid));
+    requestAnimationFrame(() => window.scrollTo(0, 0));
+  }
+  window.addEventListener("hashchange", showTab);
+  showTab();
+
+  /* ---------- 시간 ---------- */
+  const toMin = (t) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+  const fmt = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+  const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+  const nowSec = () => { const d = new Date(); return d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds(); };
+  const nowMin = () => Math.floor(nowSec() / 60);
+
+  /* ---------- 사진 칸 ---------- */
+  function photo(slot, label, size) {
+    const src = B.data.assets[slot] || "";
+    return `<figure class="ph${src ? "" : " empty"}" data-slot="${esc(slot)}">
+      ${src ? `<img src="${esc(src)}" alt="">` : ""}
+      <span class="ph-label">${esc(label || "")}</span>
+      <label class="ph-edit"><span>${src ? "사진 바꾸기" : "사진 올리기"}</span><input type="file" accept="image/*" data-slot="${esc(slot)}" data-size="${size || 1200}"></label>
+      ${src ? `<button type="button" class="ph-del" data-del="${esc(slot)}">사진 지우기</button>` : ""}
+    </figure>`;
+  }
+  function shrink(file, max) {
+    return new Promise((ok, fail) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const s = Math.min(1, max / Math.max(img.width, img.height));
+        const cv = document.createElement("canvas");
+        cv.width = Math.round(img.width * s);
+        cv.height = Math.round(img.height * s);
+        cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+        URL.revokeObjectURL(url);
+        ok(cv.toDataURL("image/jpeg", 0.78));
+      };
+      img.onerror = () => fail();
+      img.src = url;
+    });
+  }
+  document.addEventListener("change", async (e) => {
+    const inp = e.target;
+    if (!inp.matches("input[type=file][data-slot]") || !inp.files[0]) return;
+    try {
+      const d = await shrink(inp.files[0], Number(inp.dataset.size) || 1200);
+      const r = await B.setAsset(inp.dataset.slot, d);
+      toast(r.ok ? "사진을 올렸어요" : r.msg);
+    } catch (err) {
+      console.error(err);
+      toast("사진을 올리지 못했어요. JPG나 PNG로 다시 해 주세요");
+    }
+  });
+  document.addEventListener("click", (e) => {
+    const d = e.target.closest("[data-del]");
+    if (!d) return;
+    e.preventDefault();
+    confirmTwice(d, "한 번 더 누르면 지워져요", async () => {
+      await B.setAsset(d.dataset.del, null);
+      toast("사진을 지웠어요");
+    });
+  });
+
+  /* ---------- 소개: 바텐더 ---------- */
+  function renderBartenders() {
+    const list = B.data.settings.bartenders;
+    if (!list.length) {
+      $("#bartenders").innerHTML = [1, 2, 3, 4]
+        .map((i) => `<div class="bt"><figure class="ph empty"><span class="ph-label">바텐더 ${i}</span></figure><p class="bt-nick muted">준비 중</p></div>`)
+        .join("");
+      return;
+    }
+    $("#bartenders").innerHTML = list
+      .map(
+        (b, i) => `<div class="bt" data-bt="${esc(b.id)}">
+          ${photo("bt_" + b.id, "바텐더 사진", 800)}
+          <p class="bt-label">BARTENDER ${pad(i + 1)}</p>
+          ${admin
+            ? `<input class="bt-input" type="text" maxlength="20" placeholder="닉네임 입력" value="${esc(b.nickname)}" data-nick="${esc(b.id)}">
+               <div class="bt-tools">
+                 <button type="button" class="link" data-move="${esc(b.id)}" data-dir="-1" ${i === 0 ? "disabled" : ""}>← 앞으로</button>
+                 <button type="button" class="link" data-move="${esc(b.id)}" data-dir="1" ${i === list.length - 1 ? "disabled" : ""}>뒤로 →</button>
+                 <button type="button" class="link danger" data-rmbt="${esc(b.id)}">삭제</button>
+               </div>`
+            : `<p class="bt-nick">${b.nickname ? esc(b.nickname) : '<span class="muted">닉네임 준비 중</span>'}</p>`}
+        </div>`
+      )
+      .join("");
+  }
+  $("#btnAddBt").addEventListener("click", async () => {
+    await B.updateSettings((s) => s.bartenders.push({ id: rid(), nickname: "" }));
+    toast("바텐더 칸을 추가했어요. 사진과 닉네임을 넣어 주세요");
+  });
+  $("#bartenders").addEventListener("change", async (e) => {
+    const id = e.target.dataset.nick;
+    if (!id) return;
+    const v = e.target.value.trim();
+    await B.updateSettings((s) => { const b = s.bartenders.find((x) => x.id === id); if (b) b.nickname = v; });
+    toast("닉네임을 저장했어요");
+  });
+  $("#bartenders").addEventListener("keydown", (e) => { if (e.target.dataset.nick && e.key === "Enter") e.target.blur(); });
+  $("#bartenders").addEventListener("click", async (e) => {
+    const mv = e.target.closest("[data-move]");
+    if (mv) {
+      const id = mv.dataset.move, dir = Number(mv.dataset.dir);
+      await B.updateSettings((s) => {
+        const i = s.bartenders.findIndex((x) => x.id === id), j = i + dir;
+        if (i < 0 || j < 0 || j >= s.bartenders.length) return;
+        [s.bartenders[i], s.bartenders[j]] = [s.bartenders[j], s.bartenders[i]];
+      });
+      return;
+    }
+    const rm = e.target.closest("[data-rmbt]");
+    if (rm) {
+      confirmTwice(rm, "한 번 더 누르면 삭제", async () => {
+        const id = rm.dataset.rmbt;
+        await B.updateSettings((s) => (s.bartenders = s.bartenders.filter((x) => x.id !== id)));
+        await B.setAsset("bt_" + id, null);
+        toast("바텐더를 삭제했어요");
+      });
+    }
+  });
+
+  /* ---------- 소개: 나머지 ---------- */
+  $("#steps").innerHTML = C.steps
+    .map((s, i) => `<div class="step"><div class="n">${i + 1}</div><h3>${esc(s.title)}</h3><p>${esc(s.desc)}</p><span class="min">${s.min}분</span></div>`)
+    .join("");
+  $("#info").innerHTML = `
+    <dt>날짜</dt><dd>${orTBD(C.date)}</dd>
+    <dt>시간</dt><dd>${esc(C.hours)} <small>(쉬는시간 ${C.breakTime.start}–${C.breakTime.end})</small></dd>
+    <dt>장소</dt><dd>${orTBD(C.room)}</dd>
+    <dt>인원</dt><dd>2인 1팀 · 라운드당 ${C.teamsPerRound}팀 · 총 ${C.rounds.length}라운드</dd>
+    <dt>예약</dt><dd>각 라운드 시작 ${C.ticketOpenBefore}분 전에 예약이 열리고, 먼저 예약한 순서대로 확정</dd>
+    <dt>참가비</dt><dd>무료</dd>`;
+  function renderMood() {
+    $("#moodTri").innerHTML = ["mood1", "mood2", "mood3"].map((k, i) => photo(k, `분위기 사진 ${i + 1}`, 1200)).join("");
+  }
+  function renderFoot() {
+    const bts = B.data.settings.bartenders.slice(0, 3);
+    const tiles = [0, 1, 2]
+      .map((i) => {
+        const src = bts[i] && B.data.assets["bt_" + bts[i].id];
+        return `<span class="tile">${src ? `<img src="${esc(src)}" alt="">` : ""}</span>`;
+      })
+      .join("");
+    $("#footLogo").innerHTML = `<span class="w">${esc(C.nameMain)}</span>${tiles}<span class="w">${esc((C.nameSub || "").replace(/^in\s*/, ""))}</span>`;
+  }
+
+  /* ---------- 튜토리얼 ---------- */
+  function ytId(u) {
+    try {
+      const x = new URL(u);
+      if (x.hostname.includes("youtu.be")) return x.pathname.slice(1).split("/")[0] || null;
+      if (x.searchParams.get("v")) return x.searchParams.get("v");
+      const m = x.pathname.match(/\/(embed|shorts|live)\/([\w-]{6,})/);
+      if (m) return m[2];
+    } catch (e) {}
+    return null;
+  }
+  function renderVideos() {
+    const v = B.data.settings.videos;
+    if (!v.length) {
+      $("#videos").innerHTML = `<div class="video-empty"><b>영상 준비 중</b><span>진행 방법 영상을 찍어서 곧 올릴게요</span></div>`;
+      return;
+    }
+    $("#videos").innerHTML = v
+      .map((x) => {
+        const id = ytId(x.url);
+        return `<article class="video">
+          <div class="video-frame">${id
+            ? `<iframe src="https://www.youtube-nocookie.com/embed/${esc(id)}" title="${esc(x.title || "튜토리얼 영상")}" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`
+            : `<span class="muted">링크를 읽지 못했어요</span>`}</div>
+          <div class="video-meta"><b>${esc(x.title || "튜토리얼 영상")}</b>
+            <a href="${esc(x.url)}" target="_blank" rel="noopener">유튜브에서 보기 ↗</a>
+            <button type="button" class="link danger admin-only-inline" data-rmv="${esc(x.id)}">삭제</button></div>
+        </article>`;
+      })
+      .join("");
+  }
+  $("#videoForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const url = $("#vUrl").value.trim(), title = $("#vTitle").value.trim();
+    if (!ytId(url)) { toast("유튜브 영상 링크를 넣어 주세요 (youtu.be/… 또는 youtube.com/watch?v=…)"); return; }
+    await B.updateSettings((s) => s.videos.push({ id: rid(), title, url }));
+    $("#vUrl").value = ""; $("#vTitle").value = "";
+    toast("영상을 추가했어요");
+  });
+  $("#videos").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-rmv]");
+    if (!b) return;
+    confirmTwice(b, "한 번 더 누르면 삭제", async () => {
+      await B.updateSettings((s) => (s.videos = s.videos.filter((x) => x.id !== b.dataset.rmv)));
+      toast("영상을 삭제했어요");
+    });
+  });
+
+  // 모식도 아이콘 (단계 순서대로)
+  const ICONS = [
+    '<path d="M14 6h20v36H14z"/><path d="M14 42h22"/><circle cx="29" cy="25" r="1.6" fill="currentColor"/><path d="M6 42h8"/>',
+    '<circle cx="24" cy="24" r="16"/><path d="M19 19a5 5 0 1 1 7 4.6c-1.4.7-2 1.6-2 3.4"/><circle cx="24" cy="32" r="1.4" fill="currentColor"/>',
+    '<path d="M13 14h22l-3 28H16z"/><path d="M15 22h18"/><path d="M30 6l-4 16"/>',
+    '<path d="M8 10h12l-1.5 14a4.5 4.5 0 0 1-9 0z"/><path d="M14 28v12M10 40h8"/><path d="M28 10h12l-1.5 14a4.5 4.5 0 0 1-9 0z"/><path d="M34 28v12M30 40h8"/>',
+    '<path d="M24 7l5 10.5 11.5 1.5-8.5 8 2 11.5L24 33l-10 5.5 2-11.5-8.5-8L19 17.5z"/>',
+  ];
+  const total = C.steps.reduce((a, s) => a + s.min, 0);
+  $("#flow").innerHTML = `
+    <div class="flow-row">${C.steps
+      .map(
+        (s, i) => `<div class="flow-node">
+          <svg viewBox="0 0 48 48" class="flow-ic" aria-hidden="true">${ICONS[i] || ICONS[0]}</svg>
+          <span class="flow-zone">${esc(s.zone || "")}</span>
+          <b>${i + 1}. ${esc(s.title)}</b>
+          <span class="flow-min">${s.min}분</span>
+        </div>${i < C.steps.length - 1 ? '<span class="flow-arrow" aria-hidden="true"></span>' : ""}`
+      )
+      .join("")}</div>
+    <div class="flow-bar" aria-label="단계별 시간 비율">${C.steps
+      .map((s, i) => `<span style="width:${(s.min / total) * 100}%" class="seg s${i % 2}"><i>${s.min}분</i></span>`)
+      .join("")}</div>
+    <p class="muted small">막대 길이 = 단계별 시간 (합계 ${total}분)</p>`;
+  $("#detail").innerHTML = C.steps
+    .map(
+      (s, i) => `<article class="dt">
+        <div class="dt-n">${pad(i + 1)}</div>
+        <div class="dt-body">
+          <h3>${esc(s.title)} <span class="blue">${s.min}분</span></h3>
+          <p class="dt-zone">${esc(s.zone || "")}</p>
+          <ul>${(s.detail || [s.desc]).map((d) => `<li>${esc(d)}</li>`).join("")}</ul>
+          ${s.quote ? `<blockquote>“${esc(s.quote)}”</blockquote>` : ""}
+        </div>
+      </article>`
+    )
+    .join("");
+  $("#howto").innerHTML = [
+    `예약은 <b>${esc(C.date)}</b> 당일, 라운드마다 <b>시작 ${C.ticketOpenBefore}분 전</b>에 열려요.`,
+    "예약 탭에서 원하는 라운드의 '예약하기'를 누르고 내 이름과 짝 이름을 적어요.",
+    `먼저 예약한 순서대로 라운드당 <b>${C.teamsPerRound}팀</b>까지 확정돼요. 자리가 차면 마감이에요.`,
+    "한 폰에서는 한 팀만 예약할 수 있어요. 이름을 장난으로 적으면 관리자가 반려할 수 있어요.",
+  ]
+    .map((t) => `<li>${t}</li>`)
+    .join("");
+
+  /* ---------- 레시피 ---------- */
+  function renderRecipes() {
+    $("#recipes").innerHTML = C.recipes
+      .map(
+        (r) => `<article class="card">
+          ${photo(r.image, r.name + " 사진", 1000)}
+          <h3>${esc(r.name)}</h3>
+          <span class="temp">${esc(r.temp)}</span>
+          <table>${r.items.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>
+          <ol>${r.how.map((h) => `<li>${esc(h)}</li>`).join("")}</ol>
+          ${r.memo ? `<p class="memo">${esc(r.memo)}</p>` : ""}
+        </article>`
+      )
+      .join("");
+  }
+  $("#syrups").innerHTML = C.syrups.map((x) => `<span class="chip">${esc(x)}</span>`).join("");
+  $("#toppings").innerHTML = C.toppings.map((x) => `<span class="chip">${esc(x)}</span>`).join("");
+  $("#cautions").innerHTML = C.cautions.map((x) => `<li>${esc(x)}</li>`).join("");
+
+  /* ---------- 예약 상태 계산 ---------- */
+  const round = (no) => B.data.rounds[no] || { override: "auto", slots: Array(C.teamsPerRound).fill(null), rejected: [] };
+  const seatsLeft = (r) => r.slots.filter((s) => !s).length;
+  function ticketState(cfgRound, r) {
+    const start = toMin(cfgRound.start), end = toMin(cfgRound.end);
+    const openAt = start - C.ticketOpenBefore, closeAt = start + C.ticketCloseAfter;
+    const m = nowMin();
+    let st;
+    if (r.override === "open") st = "open";
+    else if (r.override === "closed") st = m >= end && today() === C.eventDate ? "ended" : "closed";
+    else if (today() !== C.eventDate) st = today() > C.eventDate ? "ended" : "notday";
+    else if (m < openAt) st = "before";
+    else if (m < closeAt) st = "open";
+    else st = m >= end ? "ended" : "closed";
+    if (st === "open" && seatsLeft(r) === 0) st = "full";
+    return { st, openAt, closeAt };
+  }
+  const myActive = () => {
+    const out = [];
+    C.rounds.forEach((cr) => round(cr.no).slots.forEach((s, i) => { if (s && s.by === DEV) out.push({ cr, s, i }); }));
+    return out;
+  };
+  const myRejected = () => {
+    const out = [];
+    C.rounds.forEach((cr) => round(cr.no).rejected.forEach((s) => { if (s.by === DEV) out.push({ cr, s }); }));
+    return out.sort((a, b) => (b.s.rejectedAt || 0) - (a.s.rejectedAt || 0));
+  };
+  const namesText = (s) => (s.names || []).filter(Boolean).join(" · ");
+  function mask(n) {
+    n = String(n || "").trim();
+    if (n.length <= 1) return n;
+    if (n.length === 2) return n[0] + "*";
+    return n[0] + "*".repeat(n.length - 2) + n[n.length - 1];
+  }
+  const STATUS = ["확정", "도착", "완료", "노쇼"];
+
+  /* ---------- 예약 탭 ---------- */
+  $("#reserveLead").innerHTML = `${esc(C.date)} 당일, 라운드마다 시작 ${C.ticketOpenBefore}분 전에 예약이 열려요. 먼저 누른 순서대로 라운드당 ${C.teamsPerRound}팀까지 확정돼요.`;
+  function countdown(sec) {
+    if (sec <= 0) return "";
+    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    return h ? `${h}시간 ${m}분 남음` : `${pad(m)}:${pad(s)} 남음`;
+  }
+  function renderMine() {
+    const act = myActive(), rej = myRejected();
+    let html = "";
+    if (act.length) {
+      const a = act[0];
+      html += `<div class="mine-card ok">
+        <span class="tag">내 예약 · ${esc(a.s.status || "확정")}</span>
+        <b>${a.cr.no}라운드 ${a.i + 1}번 팀</b>
+        <span>${esc(namesText(a.s))}</span>
+        <span class="muted">${a.cr.start} 시작 · ${esc(C.room)}</span>
+      </div>`;
+    }
+    if (rej.length && (!act.length || (rej[0].s.rejectedAt || 0) > (act[0].s.at || 0))) {
+      const r = rej[0];
+      html += `<div class="mine-card no">
+        <span class="tag">반려됨</span>
+        <b>${r.cr.no}라운드 예약이 반려됐어요</b>
+        <span class="muted">이름이 바르지 않으면 반려될 수 있어요. ${act.length ? "" : "다시 예약할 수 있어요."}</span>
+      </div>`;
+    }
+    $("#mine").innerHTML = html;
+  }
+  function renderTickets() {
+    const hasMine = myActive().length > 0;
+    const sec = nowSec();
+    $("#ticketList").innerHTML = C.rounds
+      .map((cr) => {
+        const r = round(cr.no);
+        const { st, openAt } = ticketState(cr, r);
+        const left = seatsLeft(r);
+        let label = "", btn = "";
+        switch (st) {
+          case "notday": label = `${esc(C.date)} ${fmt(openAt)} 오픈`; break;
+          case "before": label = `${fmt(openAt)} 오픈 · <b class="blue">${countdown(openAt * 60 - sec)}</b>`; break;
+          case "open": label = `<b class="blue">예약 중</b> · ${left}자리 남음`; break;
+          case "full": label = '<b class="red">마감</b>'; break;
+          case "closed": label = "예약 닫힘"; break;
+          default: label = "끝난 라운드";
+        }
+        const can = st === "open" && !hasMine;
+        btn = `<button class="btn-blue" data-book="${cr.no}" ${can ? "" : "disabled"}>${
+          st === "open" && hasMine ? "이미 예약했어요" : st === "full" ? "마감" : "예약하기"}</button>`;
+        const dots = r.slots.map((s) => `<i class="${s ? "on" : ""}"></i>`).join("");
+        return `<div class="tk ${st}">
+          <div class="tk-l"><b>${cr.no}라운드</b><span class="muted">${cr.start}–${cr.end}</span></div>
+          <div class="tk-m"><span class="tk-st">${label}</span><span class="dots" title="찬 자리">${dots}</span></div>
+          <div class="tk-r">${btn}</div>
+        </div>${cr.end === C.breakTime.start ? `<div class="break-row">${C.breakTime.start}–${C.breakTime.end} ${esc(C.breakTime.label)}</div>` : ""}`;
+      })
+      .join("");
+  }
+  let bookingNo = null;
+  $("#ticketList").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-book]");
+    if (!b || b.disabled) return;
+    bookingNo = Number(b.dataset.book);
+    const cr = C.rounds.find((x) => x.no === bookingNo);
+    $("#ticketTitle").textContent = `${cr.no}라운드 예약`;
+    $("#ticketSub").textContent = `${cr.start}–${cr.end} · ${C.room} · 실명으로 적어 주세요`;
+    $("#ticketFields").hidden = false;
+    $("#ticketResult").hidden = true;
+    $("#ticketErr").hidden = true;
+    $("#ticketSubmit").hidden = false;
+    $("#ticketSubmit").disabled = false;
+    $("#ticketCancel").textContent = "취소";
+    $("#tName1").value = ls.get("gatchi-bar-myname") || "";
+    $("#tName2").value = "";
+    $("#ticket").hidden = false;
+    ($("#tName1").value ? $("#tName2") : $("#tName1")).focus();
+  });
+  $("#ticketCancel").addEventListener("click", () => ($("#ticket").hidden = true));
+  const NAME_OK = /^[가-힣a-zA-Z ]{2,10}$/;
+  $("#ticketForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const err = (m) => { $("#ticketErr").textContent = m; $("#ticketErr").hidden = false; };
+    const a = $("#tName1").value.trim().replace(/\s+/g, " "), b = $("#tName2").value.trim().replace(/\s+/g, " ");
+    if (!NAME_OK.test(a) || !NAME_OK.test(b)) return err("이름은 한글이나 영어로 2~10글자로 적어 주세요");
+    if (a === b) return err("두 사람 이름이 같아요");
+    if (myActive().length) return err("이 폰으로는 이미 예약했어요");
+    const cr = C.rounds.find((x) => x.no === bookingNo);
+    $("#ticketSubmit").disabled = true;
+    $("#ticketSubmit").textContent = "예약 중…";
+    let res;
+    try {
+      res = await B.mutateRound(cr.no, (r) => {
+        const { st } = ticketState(cr, r);
+        if (st === "full") return { ok: false, msg: "아쉽게도 방금 마감됐어요" };
+        if (st !== "open") return { ok: false, msg: "지금은 예약 시간이 아니에요" };
+        if (r.slots.some((s) => s && s.by === DEV)) return { ok: false, msg: "이 폰으로는 이미 예약했어요" };
+        const idx = r.slots.findIndex((s) => !s);
+        if (idx < 0) return { ok: false, msg: "아쉽게도 방금 마감됐어요" };
+        r.slots[idx] = { id: rid(), names: [a, b], status: "확정", at: Date.now(), by: DEV };
+        return { ok: true, idx };
+      });
+    } catch (x) {
+      console.error(x);
+      res = { ok: false, msg: "연결이 불안정해요. 다시 눌러 주세요" };
+    }
+    $("#ticketSubmit").textContent = "예약하기";
+    if (!res.ok) { $("#ticketSubmit").disabled = false; return err(res.msg); }
+    ls.set("gatchi-bar-myname", a);
+    $("#ticketFields").hidden = true;
+    $("#ticketErr").hidden = true;
+    $("#ticketSubmit").hidden = true;
+    $("#ticketCancel").textContent = "닫기";
+    $("#ticketResult").hidden = false;
+    $("#ticketResult").innerHTML = `<b>예약 확정!</b><span>${cr.no}라운드 ${res.idx + 1}번 팀</span><span>${esc(a)} · ${esc(b)}</span><span class="muted">${cr.start}에 시작해요 · ${esc(C.room)}</span>`;
+  });
+
+  /* ---------- 접수 현황 ---------- */
+  let admin = false;
+  function nowInfo() {
+    const m = nowMin(), R = C.rounds;
+    if (m < toMin(R[0].start)) return { kind: "before", next: R[0] };
+    if (m >= toMin(C.closeTime)) return { kind: "closed" };
+    for (let i = 0; i < R.length; i++) if (m >= toMin(R[i].start) && m < toMin(R[i].end)) return { kind: "round", cur: R[i], next: R[i + 1] };
+    if (m >= toMin(C.breakTime.start) && m < toMin(C.breakTime.end)) return { kind: "break", next: R.find((r) => toMin(r.start) >= toMin(C.breakTime.end)) };
+    const next = R.find((r) => toMin(r.start) > m);
+    return next ? { kind: "change", next } : { kind: "wrap" };
+  }
+  function nowText(n) {
+    switch (n.kind) {
+      case "before": return { big: "운영 전", sub: `${n.next.no}라운드 ${n.next.start} 시작` };
+      case "closed": return { big: "운영 종료", sub: "와 주셔서 감사합니다" };
+      case "round": return { big: `${n.cur.no}라운드 진행 중`, sub: n.next ? `다음 ${n.next.no}라운드 ${n.next.start}` : "마지막 라운드" };
+      case "break": return { big: C.breakTime.label, sub: n.next ? `다음 ${n.next.no}라운드 ${n.next.start}` : "" };
+      case "change": return { big: "다음 팀 준비 중", sub: `${n.next.no}라운드 ${n.next.start} 시작` };
+      default: return { big: "마무리 중", sub: "" };
+    }
+  }
+  const isToday = () => today() === C.eventDate;
+  function roundPhase(cr) {
+    if (!isToday()) return today() > C.eventDate ? "past" : "future";
+    const n = nowInfo();
+    if (n.kind === "round" && n.cur.no === cr.no) return "cur";
+    return nowMin() >= toMin(cr.end) ? "past" : "future";
+  }
+  function renderNow() {
+    if (!isToday()) {
+      $("#now").innerHTML = `<b>${today() < C.eventDate ? "운영 전" : "운영 종료"}</b><span>${esc(C.date)} ${esc(C.hours)}</span>`;
+      return;
+    }
+    const t = nowText(nowInfo());
+    $("#now").innerHTML = `<b>${esc(t.big)}</b><span>${esc(t.sub)}</span>`;
+  }
+  const ST_LABEL = { notday: "예약 전", before: "예약 전", open: "예약 중", full: "마감", closed: "예약 닫힘", ended: "끝남" };
+  function renderRounds() {
+    $("#boardNote").textContent = B.mode === "firebase" ? "예약이 들어오면 자동으로 바뀌어요." : "";
+    $("#rounds").innerHTML = C.rounds
+      .map((cr) => {
+        const r = round(cr.no);
+        const { st } = ticketState(cr, r);
+        const left = seatsLeft(r);
+        const slots = r.slots
+          .map((s, i) => {
+            if (admin) {
+              if (!s)
+                return `<div class="slot"><span class="no">${i + 1}</span>
+                  <input type="text" placeholder="빈 자리 · 현장 접수 이름" data-walkin="${cr.no}" data-i="${i}">
+                  <button class="st-add" data-addw="${cr.no}" data-i="${i}">추가</button></div>`;
+              return `<div class="slot"><span class="no">${i + 1}</span>
+                <input type="text" value="${esc(namesText(s))}" data-edit="${cr.no}" data-i="${i}" title="이름 고치기 (· 로 구분)">
+                ${s.by === "admin" ? '<span class="src">현장</span>' : '<span class="src">예약</span>'}
+                <button class="st st${STATUS.indexOf(s.status) < 0 ? 0 : STATUS.indexOf(s.status)}" data-cycle="${cr.no}" data-i="${i}">${esc(s.status || "확정")}</button>
+                <button class="st-rej" data-rej="${cr.no}" data-i="${i}">반려</button></div>`;
+            }
+            if (!s) return `<div class="slot empty"><span class="no">${i + 1}</span><span class="name">빈 자리</span></div>`;
+            return `<div class="slot"><span class="no">${i + 1}</span><span class="name">${(s.names || []).map((n) => esc(mask(n))).join(" · ")}</span>
+              <span class="st st${Math.max(0, STATUS.indexOf(s.status))}">${esc(s.status || "확정")}</span></div>`;
+          })
+          .join("");
+        const rej =
+          admin && r.rejected.length
+            ? `<div class="rejected">반려 ${r.rejected.length}건: ${r.rejected.map((x) => esc(namesText(x))).join(" / ")}</div>`
+            : "";
+        const ctrl = admin
+          ? `<label class="ovr">예약
+              <select data-ovr="${cr.no}">
+                <option value="auto" ${r.override === "auto" ? "selected" : ""}>자동 (${fmt(toMin(cr.start) - C.ticketOpenBefore)} 오픈)</option>
+                <option value="open" ${r.override === "open" ? "selected" : ""}>지금 열기</option>
+                <option value="closed" ${r.override === "closed" ? "selected" : ""}>닫기</option>
+              </select></label>`
+          : "";
+        const leftTxt = roundPhase(cr) === "past" ? '<span class="left over">끝남</span>' : left === 0 ? '<span class="left full">마감</span>' : `<span class="left">${left}자리 남음</span>`;
+        return `<div class="round ${roundPhase(cr)}">
+          <div class="round-head"><b>${cr.no}라운드</b><span class="t">${cr.start}–${cr.end}</span><span class="pill p-${st}">${ST_LABEL[st]}</span>${ctrl}${leftTxt}</div>
+          ${slots}${rej}</div>${cr.end === C.breakTime.start ? `<div class="break-row">${C.breakTime.start}–${C.breakTime.end} ${esc(C.breakTime.label)}</div>` : ""}`;
+      })
+      .join("");
+  }
+  function renderAdminBar() {
+    if (!admin) return;
+    let total = 0, arrived = 0, done = 0, noshow = 0, rej = 0;
+    C.rounds.forEach((cr) => {
+      const r = round(cr.no);
+      rej += r.rejected.length;
+      r.slots.forEach((s) => {
+        if (!s) return;
+        total++;
+        if (s.status === "도착") arrived++;
+        if (s.status === "완료") done++;
+        if (s.status === "노쇼") noshow++;
+      });
+    });
+    const modeTxt =
+      B.mode === "firebase"
+        ? '<span class="ok">Firebase 연결됨 · 모든 폰이 같은 예약을 봐요</span>'
+        : '<span class="warn">테스트 모드 · 이 기기에만 저장돼요. 실제 예약을 받으려면 config.js에 Firebase 설정 필요</span>';
+    $("#adminBar").innerHTML = `${modeTxt}
+      <span>예약 ${total} / ${C.rounds.length * C.teamsPerRound}팀</span><span>도착 ${arrived}</span><span>완료 ${done}</span><span>노쇼 ${noshow}</span><span>반려 ${rej}</span>
+      <small>상태 버튼: 확정 → 도착 → 완료 → 노쇼 · 반려를 두 번 누르면 자리가 비고 다시 예약 가능해져요</small>`;
+  }
+  const findCr = (no) => C.rounds.find((x) => x.no === Number(no));
+  $("#rounds").addEventListener("change", async (e) => {
+    const t = e.target;
+    if (t.dataset.ovr) {
+      const v = t.value;
+      await B.mutateRound(Number(t.dataset.ovr), (r) => { r.override = v; });
+      toast(`${t.dataset.ovr}라운드 예약: ${v === "auto" ? "자동" : v === "open" ? "열림" : "닫힘"}`);
+    } else if (t.dataset.edit) {
+      const names = t.value.split(/[·,\/]/).map((x) => x.trim()).filter(Boolean);
+      const i = Number(t.dataset.i);
+      await B.mutateRound(Number(t.dataset.edit), (r) => { if (r.slots[i]) r.slots[i].names = names; });
+      toast("이름을 고쳤어요");
+    }
+  });
+  $("#rounds").addEventListener("click", async (e) => {
+    const t = e.target.closest("button");
+    if (!t) return;
+    const i = Number(t.dataset.i);
+    if (t.dataset.cycle) {
+      await B.mutateRound(Number(t.dataset.cycle), (r) => {
+        const s = r.slots[i];
+        if (s) s.status = STATUS[(Math.max(0, STATUS.indexOf(s.status)) + 1) % STATUS.length];
+      });
+    } else if (t.dataset.rej) {
+      confirmTwice(t, "한 번 더", async () => {
+        await B.mutateRound(Number(t.dataset.rej), (r) => {
+          const s = r.slots[i];
+          if (!s) return { ok: false };
+          r.rejected.push({ ...s, rejectedAt: Date.now() });
+          r.slots[i] = null;
+        });
+        toast("반려했어요. 그 자리는 다시 예약할 수 있어요");
+      });
+    } else if (t.dataset.addw) {
+      const inp = $(`input[data-walkin="${t.dataset.addw}"][data-i="${i}"]`);
+      const names = (inp ? inp.value : "").split(/[·,\/]/).map((x) => x.trim()).filter(Boolean);
+      if (!names.length) { toast("이름을 먼저 적어 주세요 (두 명은 · 나 , 로 구분)"); return; }
+      const res = await B.mutateRound(Number(t.dataset.addw), (r) => {
+        if (r.slots[i]) return { ok: false, msg: "그 사이에 다른 예약이 들어왔어요" };
+        r.slots[i] = { id: rid(), names, status: "확정", at: Date.now(), by: "admin" };
+      });
+      toast(res.ok === false ? res.msg : "현장 접수를 추가했어요");
+    }
+  });
+  $("#rounds").addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    if (e.target.dataset.walkin) $(`button[data-addw="${e.target.dataset.walkin}"][data-i="${e.target.dataset.i}"]`).click();
+    else if (e.target.dataset.edit) e.target.blur();
+  });
+  $("#btnReset").addEventListener("click", (e) =>
+    confirmTwice(e.currentTarget, "한 번 더 누르면 모든 예약·반려 기록이 지워져요", async () => {
+      await B.resetRounds();
+      toast("예약 기록을 지웠어요");
+    })
+  );
+
+  /* ---------- 크게 보기 ---------- */
+  function renderBig() {
+    const t = isToday() ? nowText(nowInfo()) : { big: today() < C.eventDate ? "운영 전" : "운영 종료", sub: `${C.date} ${C.hours}` };
+    const show = C.rounds.filter((cr) => roundPhase(cr) !== "past").slice(0, 3);
+    $("#bigInner").innerHTML = `
+      <div class="big-small">${esc(C.name)}</div>
+      <div class="big-title">${esc(t.big)}</div>
+      <div class="big-sub">${esc(t.sub)}</div>
+      <div class="big-cards">${show
+        .map((cr) => {
+          const r = round(cr.no), l = seatsLeft(r), { st, openAt } = ticketState(cr, r);
+          const sub = st === "open" ? "예약 중" : st === "before" || st === "notday" ? `${fmt(openAt)} 예약 오픈` : ST_LABEL[st];
+          return `<div class="big-card ${roundPhase(cr) === "cur" ? "cur" : ""}">
+            <div class="bc-round">${cr.no}라운드</div><div class="bc-time">${cr.start}–${cr.end}</div>
+            <div class="bc-left ${l <= 0 ? "full" : ""}">${l <= 0 ? "마감" : l + "자리"}</div>
+            <div class="bc-time">${esc(sub)}</div></div>`;
+        })
+        .join("")}</div>
+      <div class="big-foot">2인 1팀 · 무료 · 사이트 '예약' 탭에서 예약</div>`;
+  }
+  $("#btnBig").addEventListener("click", () => { renderBig(); $("#big").hidden = false; });
+  $("#bigClose").addEventListener("click", () => ($("#big").hidden = true));
+
+  /* ---------- 관리자 ---------- */
+  const ADMIN_KEY = "gatchi-bar-admin";
+  function setAdmin(on) {
+    admin = on;
+    document.body.classList.toggle("admin", on);
+    $("#btnAdmin").textContent = on ? "관리자 나가기" : "관리자로 들어가기";
+    $("#adminStrip").textContent = "관리자 모드 · 바텐더 사진·닉네임, 영상, 사진 칸을 고칠 수 있어요 · 접수 현황에서 예약 관리·반려";
+    try { on ? sessionStorage.setItem(ADMIN_KEY, "1") : sessionStorage.removeItem(ADMIN_KEY); } catch (e) {}
+    renderAll();
+  }
+  $("#btnAdmin").addEventListener("click", () => {
+    if (admin) return setAdmin(false);
+    $("#pw").value = "";
+    $("#pwErr").hidden = true;
+    $("#login").hidden = false;
+    $("#pw").focus();
+  });
+  $("#loginCancel").addEventListener("click", () => ($("#login").hidden = true));
+  $("#loginForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    if ($("#pw").value === C.adminPassword) {
+      $("#login").hidden = true;
+      setAdmin(true);
+      toast("관리자 모드예요");
+    } else {
+      $("#pwErr").hidden = false;
+      $("#pw").select();
+    }
+  });
+
+  /* ---------- 그리기 ---------- */
+  const typing = () => {
+    const a = document.activeElement;
+    return a && (a.tagName === "INPUT" || a.tagName === "SELECT") && !a.closest(".modal");
+  };
+  // 바뀐 게 없으면 다시 안 그림 (예약이 들어올 때 영상이 다시 로딩되지 않게)
+  const memo = {};
+  function once(key, sig, fn) {
+    if (memo[key] === sig) return;
+    memo[key] = sig;
+    fn();
+  }
+  const assetSig = (keys) => keys.map((k) => (B.data.assets[k] || "").length + ":" + (B.data.assets[k] || "").slice(-24)).join("|");
+  function renderAll(force) {
+    if (typing() && !force) { pending = true; return; }
+    pending = false;
+    const S = B.data.settings;
+    const btKeys = S.bartenders.map((b) => "bt_" + b.id);
+    once("bt", admin + JSON.stringify(S.bartenders) + assetSig(btKeys), () => { renderBartenders(); renderFoot(); });
+    once("mood", admin + assetSig(["mood1", "mood2", "mood3"]), renderMood);
+    once("vid", JSON.stringify(S.videos), renderVideos);
+    once("rec", admin + assetSig(C.recipes.map((r) => r.image)), renderRecipes);
+    renderMine();
+    renderTickets();
+    renderNow();
+    renderRounds();
+    renderAdminBar();
+    if (!$("#big").hidden) renderBig();
+  }
+  let pending = false;
+  document.addEventListener("focusout", () => setTimeout(() => { if (pending && !typing()) renderAll(); }, 50));
+
+  // 데이터 불러오기
+  document.body.classList.add("loading");
+  await B.init();
+  document.body.classList.remove("loading");
+  try { if (sessionStorage.getItem(ADMIN_KEY) === "1") { admin = true; document.body.classList.add("admin"); $("#btnAdmin").textContent = "관리자 나가기"; $("#adminStrip").textContent = "관리자 모드 · 바텐더 사진·닉네임, 영상, 사진 칸을 고칠 수 있어요 · 접수 현황에서 예약 관리·반려"; } } catch (e) {}
+  B.subscribe(() => renderAll());
+  renderAll(true);
+
+  // 1초마다: 예약 카운트다운 / 30초마다: 나머지
+  let tickN = 0;
+  setInterval(() => {
+    tickN++;
+    renderTickets();
+    if (tickN % 30 === 0) {
+      renderNow();
+      if (!typing()) renderRounds();
+      if (!$("#big").hidden) renderBig();
+    }
+  }, 1000);
+})();

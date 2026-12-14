@@ -3,256 +3,18 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>협조bar</title>
-  <meta name="claude:search" content="학교 학술제 음료 부스 안내 사이트. 소개, 음료 기본 레시피, 라운드별 접수 현황판 탭이 있고 관리자로 들어가면 팀 접수와 배너 사진을 관리할 수 있다. 흰 바탕에 큰 검정 제목, 3단 사진, 파란 포인트의 미니멀 쇼핑몰 스타일.">
+  <title>같이의 가치 in 협조bar</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
-  <style>
-:root {
-  color-scheme: light;
-  --ink: #111;
-  --muted: #8a8a8a;
-  --line: #222;
-  --soft: #e6e6e6;
-  --ph: #ececec;
-  --blue: #1414ff;
-  --red: #e0352b;
-}
-* { box-sizing: border-box; min-width: 0; }
-html, body { margin: 0; background: #fff; color: var(--ink); }
-html { scroll-padding-top: 120px; }
-body {
-  font-family: "Pretendard", -apple-system, "Apple SD Gothic Neo", system-ui, sans-serif;
-  font-size: 16px; line-height: 1.6; letter-spacing: -0.01em;
-  -webkit-font-smoothing: antialiased; overflow-x: clip;
-}
-button { font: inherit; color: inherit; }
-b { font-weight: 700; }
-.blue { color: var(--blue); }
-.muted { color: var(--muted); }
-.small { font-size: 13px; }
-.tbd { color: var(--muted); }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
-
-/* 헤더 */
-.top {
-  position: sticky; top: 0; z-index: 20; background: #fff;
-  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
-  padding: 16px 20px; border-bottom: 1px solid #f0f0f0;
-}
-.logo { color: var(--ink); text-decoration: none; font-size: 19px; font-weight: 600; letter-spacing: -0.03em; display: flex; align-items: baseline; gap: 6px; }
-.logo i { font-style: normal; font-size: 11px; color: var(--muted); font-weight: 400; }
-.nav { display: flex; gap: 44px; }
-.nav a { color: #444; text-decoration: none; font-size: 15px; padding: 6px 0; border-bottom: 1px solid transparent; }
-.nav a.on { color: var(--ink); border-bottom-color: var(--ink); }
-.util { justify-self: end; }
-.link { background: none; border: 0; cursor: pointer; font-size: 14px; color: #444; padding: 8px 0; }
-.link:hover { color: var(--ink); }
-.link.danger { color: var(--red); }
-@media (max-width: 720px) {
-  .top { grid-template-columns: 1fr auto; padding: 12px 16px 0; }
-  .nav { grid-column: 1 / -1; grid-row: 2; gap: 0; justify-content: space-between; margin-top: 6px; }
-  .nav a { flex: 1; text-align: center; padding: 10px 0; }
-}
-
-.admin-strip {
-  display: none; background: var(--blue); color: #fff; font-size: 13px;
-  text-align: center; padding: 6px 12px; position: sticky; top: 61px; z-index: 19;
-}
-body.admin .admin-strip { display: block; }
-@media (max-width: 720px) { .admin-strip { top: 98px; } }
-.admin-only { display: none; }
-body.admin .admin-only { display: block; }
-body.admin #btnAdmin { color: var(--blue); font-weight: 600; }
-
-/* 공통 */
-.page { display: none; }
-.page.on { display: block; }
-.wrap { max-width: 1240px; margin: 0 auto; padding: 0 20px; }
-.eyebrow { margin: 48px 0 8px; font-size: 14px; color: var(--muted); }
-.headline {
-  font-size: clamp(36px, 6vw, 64px); line-height: 1.12; letter-spacing: -0.045em;
-  font-weight: 700; margin: 0 0 40px;
-}
-#recipe .headline, #board .headline { margin-top: 56px; margin-bottom: 20px; }
-.slogan { font-size: 18px; margin: -24px 0 32px; }
-.sec-head {
-  display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px;
-  border-top: 1px solid var(--line); margin-top: 72px; padding-top: 14px; margin-bottom: 20px;
-}
-.sec-head h2 { font-size: 22px; margin: 0; letter-spacing: -0.03em; }
-.sec-head .muted { font-size: 13px; }
-.about { max-width: 640px; font-size: 17px; }
-.about p { margin: 0 0 12px; }
-.note { color: var(--muted); font-size: 14px; max-width: 640px; margin: 0 0 32px; }
-
-/* 사진 칸 */
-.tri { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 0 20px; max-width: 1280px; margin: 0 auto; }
-.tri .ph { aspect-ratio: 3 / 4; }
-.tri.dark { background: #000; max-width: none; padding: 0 20px 60px; }
-.tri.dark .ph { background: #1a1a1a; }
-.tri.dark .ph img { filter: grayscale(.3) brightness(.85); }
-.ph { position: relative; background: var(--ph); overflow: hidden; margin: 0; }
-.ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.ph.empty img { display: none; }
-.ph .ph-label {
-  position: absolute; inset: 0; display: none; place-items: center;
-  color: #b0b0b0; font-size: 13px;
-}
-.ph.empty .ph-label { display: grid; }
-.tri.dark .ph-label { color: #555; }
-.ph-edit {
-  position: absolute; inset: 0; display: none; place-items: center; cursor: pointer;
-  background: rgba(20, 20, 255, .0); transition: background .15s;
-}
-body.admin .ph-edit { display: grid; }
-.ph-edit span {
-  background: var(--blue); color: #fff; font-size: 13px; padding: 8px 14px;
-}
-.ph-edit:hover { background: rgba(20, 20, 255, .15); }
-.ph-edit input { display: none; }
-.ph-del {
-  display: none; position: absolute; top: 8px; right: 8px; z-index: 2;
-  background: #fff; border: 0; padding: 4px 10px; font-size: 12px; cursor: pointer;
-}
-body.admin .ph.local .ph-del { display: block; }
-
-/* 진행 순서 */
-.steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 24px; }
-.step { border-top: 1px solid var(--soft); padding-top: 14px; }
-.step .n { font-size: 40px; font-weight: 300; line-height: 1; letter-spacing: -0.04em; }
-.step h3 { font-size: 17px; margin: 18px 0 4px; letter-spacing: -0.02em; }
-.step p { color: var(--muted); font-size: 14px; margin: 0 0 10px; }
-.step .min { color: var(--blue); font-weight: 700; font-size: 15px; }
-@media (max-width: 900px) { .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-
-/* 검정 띠 */
-.band { background: #000; color: #fff; text-align: center; padding: 96px 20px 56px; margin-top: 96px; }
-.band-small { color: #bbb; font-size: 15px; margin: 0 0 6px; }
-.band-big { font-size: clamp(32px, 5vw, 52px); font-weight: 300; letter-spacing: -0.03em; margin: 0 0 28px; }
-.btn-blue {
-  display: inline-block; background: var(--blue); color: #fff; border: 0; cursor: pointer;
-  font-size: 14px; padding: 11px 28px; text-decoration: none; letter-spacing: 0;
-}
-.btn-blue:hover { background: #0000d6; }
-
-/* 운영 정보 행 */
-.rows { display: grid; grid-template-columns: 120px 1fr; margin: 0; border-bottom: 1px solid var(--line); }
-.rows dt, .rows dd { margin: 0; padding: 14px 0; border-top: 1px solid var(--soft); }
-.rows dt { color: var(--muted); font-size: 15px; }
-.rows dd small { color: var(--muted); }
-.rows dt:first-of-type, .rows dd:first-of-type { border-top: 0; }
-
-/* 레시피 */
-.grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px 8px; }
-@media (max-width: 1000px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 520px) { .grid { grid-template-columns: minmax(0, 1fr); } }
-.card .ph { aspect-ratio: 4 / 5; }
-.card h3 { font-size: 19px; margin: 14px 0 0; letter-spacing: -0.03em; }
-.card .temp { color: var(--blue); font-weight: 700; font-size: 14px; }
-.card table { width: 100%; border-collapse: collapse; margin: 12px 0 8px; font-size: 14px; }
-.card td { padding: 7px 0; border-top: 1px solid var(--soft); }
-.card td:last-child { text-align: right; font-weight: 600; }
-.card ol { padding-left: 18px; margin: 8px 0; font-size: 14px; color: #333; }
-.card .memo { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
-.chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { border: 1px solid var(--ink); padding: 6px 16px; font-size: 14px; }
-.list { margin: 0; padding-left: 20px; }
-.list li { padding: 4px 0; }
-
-/* 접수 현황 */
-.now { font-size: clamp(22px, 3vw, 30px); font-weight: 300; letter-spacing: -0.03em; margin-bottom: 20px; }
-.now b { font-weight: 700; }
-.now span { color: var(--muted); font-size: 16px; margin-left: 10px; letter-spacing: 0; }
-.board-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 24px; }
-.admin-bar { border: 1px solid var(--blue); padding: 12px 16px; margin-bottom: 8px; font-size: 14px; }
-body.admin .admin-bar { display: flex; flex-wrap: wrap; gap: 6px 18px; }
-.admin-bar b { color: var(--blue); }
-.admin-bar small { width: 100%; color: var(--muted); }
-
-.round { margin-top: 36px; }
-.round-head {
-  display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px;
-  border-bottom: 1px solid var(--line); padding-bottom: 10px;
-}
-.round-head b { font-size: 20px; letter-spacing: -0.03em; }
-.round-head .t { color: var(--muted); font-size: 14px; }
-.round-head .left { margin-left: auto; font-size: 14px; font-weight: 700; color: var(--blue); }
-.round-head .left.full { color: var(--red); }
-.round-head .left.over { color: var(--muted); font-weight: 400; }
-.round.cur .round-head b::after { content: "진행 중"; margin-left: 10px; font-size: 12px; background: var(--blue); color: #fff; padding: 2px 8px; vertical-align: 3px; }
-.round.past { opacity: .4; }
-.slot { display: flex; align-items: center; gap: 16px; border-bottom: 1px solid var(--soft); padding: 12px 4px; min-height: 52px; }
-.slot .no { width: 20px; color: var(--muted); font-size: 14px; }
-.slot .name { flex: 1; }
-.slot.empty .name { color: #c4c4c4; }
-.slot input {
-  flex: 1; font: inherit; font-size: 16px; border: 0; border-bottom: 1px solid var(--soft);
-  padding: 6px 0; background: transparent; outline: none;
-}
-.slot input:focus { border-bottom-color: var(--blue); }
-.st { font-size: 13px; padding: 4px 12px; border: 1px solid currentColor; background: none; white-space: nowrap; }
-button.st { cursor: pointer; min-height: 36px; }
-.st0 { color: #555; }
-.st1 { color: #fff; background: var(--blue); border-color: var(--blue); }
-.st2 { color: var(--blue); }
-.st3 { color: #bbb; }
-.break-row { margin-top: 36px; padding: 14px 0; text-align: center; color: var(--muted); font-size: 14px; background: #f6f6f6; }
-.reset-row { margin: 40px 0 0; }
-
-/* 푸터 */
-.foot {
-  background: var(--blue); color: #fff; margin-top: 120px; padding: 48px 20px 40px;
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 32px; align-items: end;
-}
-.foot-text p { margin: 0 0 4px; font-size: 13px; opacity: .85; }
-.foot-logo { display: flex; align-items: center; justify-content: flex-end; gap: 1.2vw; border-bottom: 1px solid rgba(255,255,255,.6); padding-bottom: 12px; }
-.foot-logo .w { font-size: clamp(44px, 8vw, 110px); font-weight: 500; line-height: 1; letter-spacing: -0.04em; white-space: nowrap; }
-.foot-logo .ph { width: clamp(44px, 7vw, 96px); aspect-ratio: 1; background: rgba(255,255,255,.25); flex: none; }
-.foot-logo .ph-label { display: none !important; }
-@media (max-width: 720px) {
-  .foot { grid-template-columns: minmax(0, 1fr); }
-  .foot-logo { justify-content: flex-start; }
-}
-
-/* 크게 보기 */
-.big { position: fixed; inset: 0; z-index: 50; background: #000; color: #fff; display: grid; place-items: center; padding: 24px; }
-.big[hidden] { display: none; }
-.big-close { position: absolute; top: 16px; right: 20px; font-size: 22px; background: none; border: 0; color: #888; cursor: pointer; }
-.big-inner { text-align: center; width: 100%; max-width: 1100px; }
-.big-small { color: #aaa; font-size: clamp(16px, 2vw, 22px); }
-.big-title { font-size: clamp(40px, 7vw, 84px); font-weight: 300; letter-spacing: -0.04em; margin: 4px 0; }
-.big-sub { color: #aaa; font-size: clamp(16px, 2.2vw, 24px); }
-.big-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 40px 0 28px; }
-.big-card { background: #151515; padding: 22px 12px; }
-.big-card.cur { background: var(--blue); }
-.bc-round { font-size: clamp(16px, 2vw, 22px); font-weight: 600; }
-.bc-time { color: #aaa; font-size: 14px; }
-.big-card.cur .bc-time { color: #dcdcff; }
-.bc-left { font-size: clamp(32px, 5vw, 60px); font-weight: 300; letter-spacing: -0.03em; margin-top: 6px; }
-.bc-left.full { color: #ff6b62; }
-.big-foot { color: #888; }
-
-/* 로그인 */
-.modal { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.45); display: grid; place-items: center; padding: 20px; }
-.modal[hidden] { display: none; }
-.modal-box { width: 100%; max-width: 360px; background: #fff; padding: 28px; }
-.modal-box h2 { margin: 0 0 18px; font-size: 22px; letter-spacing: -0.03em; }
-.modal-box input { width: 100%; font: inherit; font-size: 16px; border: 0; border-bottom: 1px solid var(--line); padding: 10px 0; outline: none; }
-.modal-box input:focus { border-bottom-color: var(--blue); }
-.err { color: var(--red); font-size: 13px; margin: 8px 0 0; }
-.modal-btns { display: flex; justify-content: flex-end; align-items: center; gap: 18px; margin-top: 22px; }
-
-.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 70; background: #111; color: #fff; padding: 10px 18px; font-size: 14px; max-width: calc(100% - 32px); }
-.toast[hidden] { display: none; }
-:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
-</style>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="top">
-    <a class="logo" href="#intro"><span data-cfg="name">협조bar</span><i data-cfg="nameNote"></i></a>
+    <a class="logo" href="#intro"><b data-cfg="nameMain"></b><span data-cfg="nameSub"></span></a>
     <nav class="nav">
       <a href="#intro" data-tab="intro">소개</a>
+      <a href="#tutorial" data-tab="tutorial">튜토리얼</a>
       <a href="#recipe" data-tab="recipe">레시피</a>
+      <a href="#reserve" data-tab="reserve">예약</a>
       <a href="#board" data-tab="board">접수 현황</a>
     </nav>
     <div class="util">
@@ -260,25 +22,34 @@ button.st { cursor: pointer; min-height: 36px; }
     </div>
   </header>
 
-  <div class="admin-strip">관리자 모드 · 사진 칸을 누르면 사진을 바꿀 수 있어요 · 접수 현황에서 팀 입력</div>
+  <div class="admin-strip" id="adminStrip">관리자 모드</div>
 
   <main>
     <!-- 소개 -->
     <section id="intro" class="page">
       <div class="wrap">
-        <p class="eyebrow" data-cfg="festival"></p>
-        <h1 class="headline">1년을 마무리하며,<br>1년을 함께한 친구에게<br>주는 작은 선물</h1>
+        <p class="eyebrow" id="introEyebrow"></p>
+        <h1 class="headline"><span data-cfg="nameMain"></span><br><span class="light" data-cfg="nameSub"></span></h1>
+        <p class="lead">1년을 마무리하며, 1년을 함께한 친구에게 주는 작은 선물</p>
         <p class="slogan" data-cfg="slogan"></p>
       </div>
-      <div class="tri" id="heroTri"></div>
 
       <div class="wrap">
         <div class="sec-head">
-          <h2>어떤 부스인가요</h2>
+          <h2>오늘의 바텐더</h2>
+          <span class="muted">팀마다 바텐더 한 명이 진행과 퀴즈를 맡아요</span>
         </div>
+      </div>
+      <div class="bartenders" id="bartenders"></div>
+      <div class="wrap admin-only">
+        <button class="btn-line" id="btnAddBt">+ 바텐더 추가</button>
+      </div>
+
+      <div class="wrap">
+        <div class="sec-head"><h2>어떤 부스인가요</h2></div>
         <div class="about">
           <p>두 명이 한 팀으로 들어와요. 협동조합 활동과 사회적기업에 관한 퀴즈를 맞혀서 음료 재료를 얻고, <b>짝을 위한 음료</b>를 직접 만들어요. 다 만들면 음료 이름과 담은 의미를 소개하면서 건네고, 같이 마셔요.</p>
-          <p>팀마다 담당 바텐더가 한 명씩 붙어서 진행과 퀴즈를 맡아요. <b class="blue">무료 부스</b>예요.</p>
+          <p><b class="blue">무료 부스</b>예요. 자세한 진행 방법은 <a href="#tutorial">튜토리얼</a>에 있어요.</p>
         </div>
 
         <div class="sec-head">
@@ -289,9 +60,9 @@ button.st { cursor: pointer; min-height: 36px; }
       </div>
 
       <div class="band">
-        <p class="band-small">두 명이 한 팀 · 무료</p>
+        <p class="band-small">두 명이 한 팀 · 무료 · 라운드별 예약</p>
         <p class="band-big">짝을 위한 한 잔</p>
-        <a class="btn-blue" href="#board">접수 현황 보기</a>
+        <a class="btn-blue" href="#reserve">예약하러 가기</a>
       </div>
       <div class="tri dark" id="moodTri"></div>
 
@@ -305,9 +76,35 @@ button.st { cursor: pointer; min-height: 36px; }
         </div>
         <dl class="rows">
           <dt>브릿지</dt><dd>사회적기업 제품을 공동구매해서 학생들에게 판매</dd>
-          <dt>히어스</dt><dd>기숙사 생활 물품 대여</dd>
+          <dt>히어스</dt><dd>학생들을 위한 물품 대여</dd>
           <dt>바자르</dt><dd>학생 중고 물품 수거·판매</dd>
         </dl>
+      </div>
+    </section>
+
+    <!-- 튜토리얼 -->
+    <section id="tutorial" class="page">
+      <div class="wrap">
+        <h1 class="headline">이렇게 진행돼요.</h1>
+        <p class="lead">두 명이 한 팀. 퀴즈로 재료를 얻고, 짝을 위한 음료를 만들어 이름과 의미를 담아 건네요.</p>
+
+        <div class="sec-head"><h2>영상으로 보기</h2></div>
+        <div class="videos" id="videos"></div>
+        <form class="video-form admin-only" id="videoForm">
+          <input type="text" id="vTitle" placeholder="영상 제목 (예: 진행 방법 한눈에 보기)">
+          <input type="url" id="vUrl" placeholder="유튜브 링크 붙여넣기">
+          <button class="btn-blue" type="submit">영상 추가</button>
+        </form>
+
+        <div class="sec-head"><h2>한눈에 보는 흐름</h2><span class="muted">자리 배치는 교실 사정에 따라 달라질 수 있어요</span></div>
+        <div class="flow" id="flow"></div>
+
+        <div class="sec-head"><h2>단계별 자세히</h2><span class="muted">한 팀 약 25분</span></div>
+        <div class="detail" id="detail"></div>
+
+        <div class="sec-head"><h2>예약하는 법</h2></div>
+        <ol class="howto" id="howto"></ol>
+        <p><a class="btn-blue" href="#reserve">예약 탭으로 가기</a></p>
       </div>
     </section>
 
@@ -327,6 +124,16 @@ button.st { cursor: pointer; min-height: 36px; }
       </div>
     </section>
 
+    <!-- 예약 -->
+    <section id="reserve" class="page">
+      <div class="wrap">
+        <h1 class="headline">예약.</h1>
+        <p class="lead" id="reserveLead"></p>
+        <div class="mine" id="mine"></div>
+        <div id="ticketList"></div>
+      </div>
+    </section>
+
     <!-- 접수 현황 -->
     <section id="board" class="page">
       <div class="wrap">
@@ -334,12 +141,12 @@ button.st { cursor: pointer; min-height: 36px; }
         <div class="now" id="now"></div>
         <div class="board-tools">
           <button class="btn-blue" id="btnBig">크게 보기</button>
-          <span class="muted small">접수 기록은 입구에 둔 기기 한 대에만 저장돼요. 다른 폰에서는 안 보여요.</span>
+          <span class="muted small" id="boardNote"></span>
         </div>
         <div class="admin-bar admin-only" id="adminBar"></div>
         <div id="rounds"></div>
         <div class="admin-only reset-row">
-          <button class="link danger" id="btnReset">전체 기록 지우기</button>
+          <button class="link danger" id="btnReset">예약 기록 전체 지우기</button>
         </div>
       </div>
     </section>
@@ -360,6 +167,24 @@ button.st { cursor: pointer; min-height: 36px; }
     <div class="big-inner" id="bigInner"></div>
   </div>
 
+  <!-- 예약 창 -->
+  <div class="modal" id="ticket" hidden>
+    <form class="modal-box" id="ticketForm">
+      <h2 id="ticketTitle">예약</h2>
+      <p class="muted small" id="ticketSub"></p>
+      <div id="ticketFields">
+        <label class="fld"><span>내 이름</span><input type="text" id="tName1" maxlength="10" autocomplete="off" placeholder="예: 홍길동"></label>
+        <label class="fld"><span>짝 이름</span><input type="text" id="tName2" maxlength="10" autocomplete="off" placeholder="예: 김철수"></label>
+      </div>
+      <p class="err" id="ticketErr" hidden></p>
+      <div class="ticket-result" id="ticketResult" hidden></div>
+      <div class="modal-btns" id="ticketBtns">
+        <button type="button" class="link" id="ticketCancel">취소</button>
+        <button type="submit" class="btn-blue" id="ticketSubmit">예약하기</button>
+      </div>
+    </form>
+  </div>
+
   <!-- 관리자 로그인 -->
   <div class="modal" id="login" hidden>
     <form class="modal-box" id="loginForm">
@@ -375,484 +200,8 @@ button.st { cursor: pointer; min-height: 36px; }
 
   <div class="toast" id="toast" hidden></div>
 
-  <script>{
-/*
-  협조bar 사이트 설정 파일
-  ------------------------------------------------------------
-  내용 바꿀 때는 이 파일만 고치면 됨.
-  - 빈 문자열("")로 두면 화면에 "미정"으로 나오거나 안 보임
-  - 시간은 "HH:MM" 24시간 형식
-*/
-const CONFIG = {
-  // 부스 이름 (아직 확정 아님)
-  name: "협조bar",
-  nameNote: "가칭",          // 이름 확정되면 "" 로 비우기
-  slogan: "",                // 표어 확정되면 입력 (예: 후보 "너의 가치를 한잔에 담다.")
-
-  // 관리자 비밀번호 (주의: 사이트 코드를 열면 누구나 볼 수 있음. 장난 방지용 정도)
-  adminPassword: "admin",
-
-  festival: "DHI모자이크 학술제",
-  coopName: "대구국제고 학생 협동조합",
-
-  // 운영 정보 ("" 이면 '미정'으로 표시)
-  date: "",                  // 예: "12월 ○일 (○)"
-  room: "",                  // 예: "315호"
-  hours: "8:30 – 12:10",
-  teamsPerRound: 4,          // 라운드당 받는 팀 수
-  minutesPerTeam: 25,
-
-  /*
-    사진 (모든 방문자에게 보이게 하려면 여기 경로에 파일을 올리기)
-    - 깃허브 저장소에 images 폴더를 만들고 아래 이름 그대로 사진을 올리면 됨
-    - 파일이 없으면 회색 빈칸으로 나옴
-    - 관리자 모드에서 올린 사진은 '그 기기'에서만 보임 (미리보기·입구 화면용)
-  */
-  images: {
-    hero1: "images/hero1.jpg",
-    hero2: "images/hero2.jpg",
-    hero3: "images/hero3.jpg",
-    mood1: "images/mood1.jpg",
-    mood2: "images/mood2.jpg",
-    mood3: "images/mood3.jpg",
-    recipe1: "images/recipe1.jpg",
-    recipe2: "images/recipe2.jpg",
-    recipe3: "images/recipe3.jpg",
-    recipe4: "images/recipe4.jpg",
-  },
-
-  // 라운드 시간표 (기획/운영_스케줄_초안.md 기준)
-  rounds: [
-    { no: 1, start: "08:30", end: "08:55" },
-    { no: 2, start: "09:00", end: "09:25" },
-    { no: 3, start: "09:30", end: "09:55" },
-    { no: 4, start: "10:00", end: "10:25" },
-    { no: 5, start: "10:40", end: "11:05" },
-    { no: 6, start: "11:10", end: "11:35" },
-    { no: 7, start: "11:40", end: "12:05" },
-  ],
-  breakTime: { start: "10:25", end: "10:40", label: "쉬는시간" },
-  closeTime: "12:10",
-
-  // 진행 순서 (분은 임시값, 리허설 후 수정)
-  steps: [
-    { title: "입장 · 바텐더 인사", desc: "담당 바텐더가 규칙을 안내해요", min: 3 },
-    { title: "퀴즈 풀고 재료 얻기", desc: "협동조합·사회적기업 퀴즈", min: 7 },
-    { title: "짝을 위한 음료 만들기", desc: "얻은 재료로 서로의 음료를 만들어요", min: 6 },
-    { title: "이름과 의미 소개", desc: "음료 이름과 담은 뜻을 말하며 건네기", min: 5 },
-    { title: "시음 · 소감", desc: "같이 마시고, 최고의 바텐더에게 스티커 투표", min: 4 },
-  ],
-
-  // 레시피 (기획/예산_잔수_계산_초안.md 의 1잔 기준량. 아직 확정 아님)
-  // image: 위 images 의 이름
-  recipeNotice:
-    "아래 양은 재료 계산용으로 잡아 둔 1잔 기준량이에요. 아직 확정 전이라 리허설 때 맛 보고 고칠 예정이에요.",
-  recipes: [
-    {
-      name: "청 라떼",
-      temp: "ICE",
-      image: "recipe1",
-      items: [["과일청", "100g"], ["우유", "250ml"], ["얼음", "적당히"]],
-      how: ["컵에 청을 먼저 넣기", "얼음 채우기", "우유를 천천히 붓기", "잘 저어서 완성"],
-      memo: "9월 실측: 우유 1L로 4잔",
-    },
-    {
-      name: "청 에이드",
-      temp: "ICE",
-      image: "recipe2",
-      items: [["과일청", "100g"], ["사이다", "200ml"], ["얼음", "적당히"]],
-      how: ["컵에 청을 먼저 넣기", "얼음 채우기", "사이다를 천천히 붓기", "살짝만 저어서 완성"],
-      memo: "사이다 자체가 달아서 청을 조금 줄여도 됨",
-    },
-    {
-      name: "코코아",
-      temp: "HOT",
-      image: "recipe3",
-      items: [["공정무역 코코아", "20g"], ["뜨거운 물 (또는 우유)", "컵 채울 만큼"]],
-      how: ["컵에 코코아 넣기", "뜨거운 물을 조금 부어 먼저 풀기", "나머지 물(또는 우유) 붓고 저어서 완성"],
-      memo: "코코아 20g은 추정값 → 제품 포장 표기 확인 필요",
-    },
-    {
-      name: "말차 라떼",
-      temp: "ICE",
-      image: "recipe4",
-      items: [["가당 말차 파우더", "25g"], ["우유", "250ml"], ["얼음", "적당히"]],
-      how: [
-        "말차는 물·우유에 잘 안 섞임 → 따뜻한 우유(또는 뜨거운 물) 조금에 먼저 풀어 '말차 베이스' 만들기",
-        "컵에 얼음과 찬 우유 담기",
-        "말차 베이스를 위에 천천히 부어 층 만들기",
-      ],
-      memo: "파우더 25g은 추정값 → 제품 포장 표기 확인 필요",
-    },
-  ],
-  syrupNote: "후보 (확정 전)",
-  syrups: ["레몬", "딸기", "자몽", "청포도라임"],
-  toppingNote: "후보 (확정 전)",
-  toppings: ["휘핑크림", "마시멜로", "초콜릿"],
-  cautions: [
-    "전기포트 뜨거운 물 조심 (화상 주의)",
-    "말차는 미리 풀어 둔 베이스를 쓰면 빨라요",
-    "위생장갑 끼고 만들기",
-  ],
-};
-
-/* 협조bar 사이트 동작 코드. 내용 수정은 config.js 에서 */
-(function () {
-  const C = CONFIG;
-  const $ = (s) => document.querySelector(s);
-  const esc = (s) =>
-    String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const orTBD = (v) => (v ? esc(v) : '<span class="tbd">미정</span>');
-  const store = {
-    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
-    set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } },
-    del(k) { try { localStorage.removeItem(k); } catch (e) {} },
-  };
-  let toastTimer;
-  function toast(msg) {
-    const t = $("#toast");
-    t.textContent = msg;
-    t.hidden = false;
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => (t.hidden = true), 3500);
-  }
-
-  /* ---------- 공통 텍스트 ---------- */
-  document.querySelectorAll("[data-cfg]").forEach((el) => {
-    const v = C[el.dataset.cfg];
-    if (v) el.textContent = v;
-    else el.hidden = true;
-  });
-  document.title = C.name + (C.nameNote ? ` (${C.nameNote})` : "");
-  $("#footInfo").textContent = `운영 ${C.hours}` + (C.date ? ` · ${C.date}` : "") + (C.room ? ` · ${C.room}` : "");
-
-  /* ---------- 탭 ---------- */
-  function showTab() {
-    const id = (location.hash || "#intro").slice(1);
-    const valid = ["intro", "recipe", "board"].includes(id) ? id : "intro";
-    document.querySelectorAll(".page").forEach((p) => p.classList.toggle("on", p.id === valid));
-    document.querySelectorAll("[data-tab]").forEach((a) => a.classList.toggle("on", a.dataset.tab === valid));
-    requestAnimationFrame(() => window.scrollTo(0, 0));
-  }
-  window.addEventListener("hashchange", showTab);
-  showTab();
-
-  /* ---------- 사진 칸 ----------
-     우선순위: 이 기기에 올린 사진(관리자) > config.images 경로 파일 > 빈칸 */
-  const IMG_KEY = (k) => "hyeopjo-bar-img-" + k;
-  function photo(slot, label) {
-    const local = store.get(IMG_KEY(slot));
-    const src = local || (C.images && C.images[slot]) || "";
-    return `<figure class="ph${src ? "" : " empty"}${local ? " local" : ""}" data-slot="${slot}">
-      ${src ? `<img src="${esc(src)}" alt="" loading="lazy">` : ""}
-      <span class="ph-label">${esc(label || "사진")}</span>
-      <label class="ph-edit"><span>사진 올리기</span><input type="file" accept="image/*" data-slot="${slot}"></label>
-      <button class="ph-del" data-del="${slot}">지우기</button>
-    </figure>`;
-  }
-  // 파일 없는 경로는 빈칸으로
-  document.addEventListener(
-    "error",
-    (e) => {
-      if (e.target.tagName === "IMG" && e.target.closest(".ph")) e.target.closest(".ph").classList.add("empty");
-    },
-    true
-  );
-
-  function renderPhotos() {
-    $("#heroTri").innerHTML = ["hero1", "hero2", "hero3"].map((k, i) => photo(k, `배너 사진 ${i + 1}`)).join("");
-    $("#moodTri").innerHTML = ["mood1", "mood2", "mood3"].map((k, i) => photo(k, `분위기 사진 ${i + 1}`)).join("");
-    const [a, b] = splitName(C.name);
-    $("#footLogo").innerHTML = `<span class="w">${esc(a)}</span>${["hero1", "hero2", "hero3"].map((k) => photo(k)).join("")}<span class="w">${esc(b)}</span>`;
-    renderRecipes();
-  }
-  function splitName(n) {
-    const i = Math.ceil(n.length / 2);
-    const m = n.match(/^([^A-Za-z]+)([A-Za-z].*)$/);
-    return m ? [m[1], m[2]] : [n.slice(0, i), n.slice(i)];
-  }
-
-  // 사진 줄여서 저장 (긴 변 1400px, JPEG)
-  function shrink(file) {
-    return new Promise((ok, fail) => {
-      const url = URL.createObjectURL(file);
-      const img = new Image();
-      img.onload = () => {
-        const max = 1400;
-        const s = Math.min(1, max / Math.max(img.width, img.height));
-        const cv = document.createElement("canvas");
-        cv.width = Math.round(img.width * s);
-        cv.height = Math.round(img.height * s);
-        cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
-        URL.revokeObjectURL(url);
-        ok(cv.toDataURL("image/jpeg", 0.8));
-      };
-      img.onerror = () => fail();
-      img.src = url;
-    });
-  }
-  document.addEventListener("change", async (e) => {
-    const inp = e.target;
-    if (!inp.matches('input[type=file][data-slot]') || !inp.files[0]) return;
-    try {
-      const data = await shrink(inp.files[0]);
-      if (!store.set(IMG_KEY(inp.dataset.slot), data)) {
-        toast("저장 공간이 부족해요. 다른 사진을 지우고 다시 올려 주세요");
-        return;
-      }
-      renderPhotos();
-      toast("사진을 바꿨어요 (이 기기에서만 보여요)");
-    } catch (err) {
-      toast("이 사진은 열 수 없어요. JPG나 PNG로 올려 주세요");
-    }
-  });
-  document.addEventListener("click", (e) => {
-    const d = e.target.closest("[data-del]");
-    if (!d) return;
-    e.preventDefault();
-    store.del(IMG_KEY(d.dataset.del));
-    renderPhotos();
-    toast("올린 사진을 지웠어요");
-  });
-
-  /* ---------- 소개 ---------- */
-  $("#steps").innerHTML = C.steps
-    .map(
-      (s, i) => `<div class="step"><div class="n">${i + 1}</div>
-        <h3>${esc(s.title)}</h3><p>${esc(s.desc)}</p><span class="min">${s.min}분</span></div>`
-    )
-    .join("");
-
-  $("#info").innerHTML = `
-    <dt>날짜</dt><dd>${orTBD(C.date)}</dd>
-    <dt>시간</dt><dd>${esc(C.hours)} <small>(쉬는시간 ${C.breakTime.start}–${C.breakTime.end})</small></dd>
-    <dt>장소</dt><dd>${orTBD(C.room)}</dd>
-    <dt>인원</dt><dd>2인 1팀 · 라운드당 ${C.teamsPerRound}팀</dd>
-    <dt>소요</dt><dd>한 팀 약 ${C.minutesPerTeam}분 · 총 ${C.rounds.length}라운드</dd>
-    <dt>참가비</dt><dd>무료</dd>`;
-
-  /* ---------- 레시피 ---------- */
-  function renderRecipes() {
-    $("#recipes").innerHTML = C.recipes
-      .map(
-        (r) => `<article class="card">
-          ${photo(r.image, r.name + " 사진")}
-          <h3>${esc(r.name)}</h3>
-          <span class="temp">${esc(r.temp)}</span>
-          <table>${r.items.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>
-          <ol>${r.how.map((h) => `<li>${esc(h)}</li>`).join("")}</ol>
-          ${r.memo ? `<p class="memo">${esc(r.memo)}</p>` : ""}
-        </article>`
-      )
-      .join("");
-  }
-  $("#syrups").innerHTML = C.syrups.map((x) => `<span class="chip">${esc(x)}</span>`).join("");
-  $("#toppings").innerHTML = C.toppings.map((x) => `<span class="chip">${esc(x)}</span>`).join("");
-  $("#cautions").innerHTML = C.cautions.map((x) => `<li>${esc(x)}</li>`).join("");
-
-  renderPhotos();
-
-  /* ---------- 접수 현황 ---------- */
-  const KEY = "hyeopjo-bar-board-v1";
-  const STATUS = ["접수", "진행중", "완료", "불참"];
-  const toMin = (t) => {
-    const [h, m] = t.split(":").map(Number);
-    return h * 60 + m;
-  };
-  function load() {
-    let data = null;
-    try { data = JSON.parse(store.get(KEY)); } catch (e) {}
-    if (!data || !data.rounds) data = { rounds: {} };
-    C.rounds.forEach((r) => {
-      const arr = data.rounds[r.no] || [];
-      while (arr.length < C.teamsPerRound) arr.push({ name: "", status: 0 });
-      data.rounds[r.no] = arr.slice(0, C.teamsPerRound);
-    });
-    return data;
-  }
-  const save = () => store.set(KEY, JSON.stringify(state));
-  let state = load();
-  let admin = false;
-
-  const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
-  function nowInfo() {
-    const m = nowMin();
-    const R = C.rounds;
-    if (m < toMin(R[0].start)) return { kind: "before", next: R[0] };
-    if (m >= toMin(C.closeTime)) return { kind: "closed" };
-    for (let i = 0; i < R.length; i++)
-      if (m >= toMin(R[i].start) && m < toMin(R[i].end)) return { kind: "round", cur: R[i], next: R[i + 1] };
-    if (m >= toMin(C.breakTime.start) && m < toMin(C.breakTime.end))
-      return { kind: "break", next: R.find((r) => toMin(r.start) >= toMin(C.breakTime.end)) };
-    const next = R.find((r) => toMin(r.start) > m);
-    return next ? { kind: "change", next } : { kind: "wrap" };
-  }
-  function nowText(n) {
-    switch (n.kind) {
-      case "before": return { big: "운영 전", sub: `${n.next.no}라운드 ${n.next.start} 시작` };
-      case "closed": return { big: "운영 종료", sub: "와 주셔서 감사합니다" };
-      case "round": return { big: `${n.cur.no}라운드 진행 중`, sub: n.next ? `다음 ${n.next.no}라운드 ${n.next.start}` : "마지막 라운드" };
-      case "break": return { big: C.breakTime.label, sub: n.next ? `다음 ${n.next.no}라운드 ${n.next.start}` : "" };
-      case "change": return { big: "다음 팀 준비 중", sub: `${n.next.no}라운드 ${n.next.start} 시작` };
-      default: return { big: "마무리 중", sub: "" };
-    }
-  }
-  const filled = (no) => state.rounds[no].filter((t) => t.name.trim() && t.status !== 3).length;
-  const left = (no) => C.teamsPerRound - filled(no);
-  function roundState(r) {
-    const n = nowInfo();
-    if (n.kind === "round" && n.cur.no === r.no) return "cur";
-    if (nowMin() >= toMin(r.end)) return "past";
-    return "future";
-  }
-  function leftHTML(r) {
-    if (roundState(r) === "past") return '<span class="left over">끝남</span>';
-    const l = left(r.no);
-    return l <= 0 ? '<span class="left full">마감</span>' : `<span class="left">${l}자리 남음</span>`;
-  }
-
-  function renderNow() {
-    const t = nowText(nowInfo());
-    $("#now").innerHTML = `<b>${esc(t.big)}</b><span>${esc(t.sub)}</span>`;
-  }
-  function renderRounds() {
-    $("#rounds").innerHTML = C.rounds
-      .map((r) => {
-        const slots = state.rounds[r.no]
-          .map((t, i) => {
-            if (admin)
-              return `<div class="slot"><span class="no">${i + 1}</span>
-                <input type="text" placeholder="이름 두 명" value="${esc(t.name)}" data-r="${r.no}" data-i="${i}">
-                <button class="st st${t.status}" data-r="${r.no}" data-i="${i}">${STATUS[t.status]}</button></div>`;
-            const has = t.name.trim();
-            return `<div class="slot ${has ? "" : "empty"}"><span class="no">${i + 1}</span>
-              <span class="name">${has ? esc(t.name) : "빈 자리"}</span>
-              ${has ? `<span class="st st${t.status}">${STATUS[t.status]}</span>` : ""}</div>`;
-          })
-          .join("");
-        const brk = r.end === C.breakTime.start ? `<div class="break-row">${C.breakTime.start}–${C.breakTime.end} ${esc(C.breakTime.label)}</div>` : "";
-        return `<div class="round ${roundState(r)}" data-round="${r.no}">
-          <div class="round-head"><b>${r.no}라운드</b><span class="t">${r.start}–${r.end}</span>${leftHTML(r)}</div>
-          ${slots}</div>${brk}`;
-      })
-      .join("");
-  }
-  function renderAdminBar() {
-    if (!admin) return;
-    let total = 0, done = 0, now = 0, absent = 0;
-    C.rounds.forEach((r) =>
-      state.rounds[r.no].forEach((t) => {
-        if (!t.name.trim()) return;
-        total++;
-        if (t.status === 1) now++;
-        if (t.status === 2) done++;
-        if (t.status === 3) absent++;
-      })
-    );
-    $("#adminBar").innerHTML = `<b>관리자 모드</b>
-      <span>접수 ${total - absent} / ${C.rounds.length * C.teamsPerRound}팀</span>
-      <span>진행중 ${now}</span><span>완료 ${done}</span><span>불참 ${absent}</span>
-      <small>칸에 이름 입력 · 상태 버튼을 누르면 접수 → 진행중 → 완료 → 불참</small>`;
-  }
-
-  $("#rounds").addEventListener("input", (e) => {
-    const el = e.target;
-    if (el.tagName !== "INPUT") return;
-    state.rounds[el.dataset.r][el.dataset.i].name = el.value;
-    save();
-    const r = C.rounds.find((x) => String(x.no) === el.dataset.r);
-    el.closest(".round").querySelector(".left").outerHTML = leftHTML(r);
-    renderAdminBar();
-  });
-  $("#rounds").addEventListener("click", (e) => {
-    const b = e.target.closest("button.st");
-    if (!b) return;
-    const t = state.rounds[b.dataset.r][b.dataset.i];
-    t.status = (t.status + 1) % STATUS.length;
-    save();
-    renderRounds();
-    renderAdminBar();
-  });
-
-  let resetArmed = false;
-  $("#btnReset").addEventListener("click", () => {
-    const b = $("#btnReset");
-    if (!resetArmed) {
-      resetArmed = true;
-      b.textContent = "한 번 더 누르면 접수 기록이 전부 지워져요";
-      setTimeout(() => { resetArmed = false; b.textContent = "전체 기록 지우기"; }, 3000);
-      return;
-    }
-    store.del(KEY);
-    state = load();
-    resetArmed = false;
-    b.textContent = "전체 기록 지우기";
-    renderRounds();
-    renderAdminBar();
-  });
-
-  /* ---------- 관리자 ---------- */
-  const ADMIN_KEY = "hyeopjo-bar-admin";
-  function setAdmin(on) {
-    admin = on;
-    document.body.classList.toggle("admin", on);
-    $("#btnAdmin").textContent = on ? "관리자 나가기" : "관리자로 들어가기";
-    try { on ? sessionStorage.setItem(ADMIN_KEY, "1") : sessionStorage.removeItem(ADMIN_KEY); } catch (e) {}
-    renderRounds();
-    renderAdminBar();
-  }
-  $("#btnAdmin").addEventListener("click", () => {
-    if (admin) return setAdmin(false);
-    $("#pw").value = "";
-    $("#pwErr").hidden = true;
-    $("#login").hidden = false;
-    $("#pw").focus();
-  });
-  $("#loginCancel").addEventListener("click", () => ($("#login").hidden = true));
-  $("#loginForm").addEventListener("submit", (e) => {
-    e.preventDefault();
-    if ($("#pw").value === C.adminPassword) {
-      $("#login").hidden = true;
-      setAdmin(true);
-      toast("관리자 모드예요. 사진 칸을 누르면 사진을 올릴 수 있어요");
-    } else {
-      $("#pwErr").hidden = false;
-      $("#pw").select();
-    }
-  });
-  try { if (sessionStorage.getItem(ADMIN_KEY) === "1") setAdmin(true); } catch (e) {}
-
-  /* ---------- 크게 보기 (입구 화면용) ---------- */
-  function renderBig() {
-    const t = nowText(nowInfo());
-    const show = C.rounds.filter((r) => roundState(r) !== "past").slice(0, 3);
-    $("#bigInner").innerHTML = `
-      <div class="big-small">${esc(C.name)}</div>
-      <div class="big-title">${esc(t.big)}</div>
-      <div class="big-sub">${esc(t.sub)}</div>
-      <div class="big-cards">${show
-        .map((r) => {
-          const l = left(r.no);
-          return `<div class="big-card ${roundState(r) === "cur" ? "cur" : ""}">
-            <div class="bc-round">${r.no}라운드</div><div class="bc-time">${r.start}–${r.end}</div>
-            <div class="bc-left ${l <= 0 ? "full" : ""}">${l <= 0 ? "마감" : l + "자리"}</div></div>`;
-        })
-        .join("")}</div>
-      <div class="big-foot">2인 1팀 · 무료 · 접수는 입구에서</div>`;
-  }
-  $("#btnBig").addEventListener("click", () => { renderBig(); $("#big").hidden = false; });
-  $("#bigClose").addEventListener("click", () => ($("#big").hidden = true));
-
-  /* ---------- 시작 ---------- */
-  function tick() {
-    renderNow();
-    if (!admin || !document.activeElement || document.activeElement.tagName !== "INPUT") renderRounds();
-    if (!$("#big").hidden) renderBig();
-  }
-  tick();
-  setInterval(tick, 30000);
-})();
-
-}</script>
+  <script src="config.js"></script>
+  <script src="backend.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
