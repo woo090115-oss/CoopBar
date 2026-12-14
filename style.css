@@ -90,7 +90,7 @@ body.admin #btnAdmin { color: var(--blue); font-weight: 600; }
   display: inline-block; background: var(--blue); color: #fff; border: 0; cursor: pointer;
   font-size: 14px; padding: 11px 26px; text-decoration: none; letter-spacing: 0; white-space: nowrap; min-height: 44px;
 }
-.btn-blue:hover { background: #0000d6; }
+.btn-blue:hover { background: #240a0b; }
 .btn-blue:disabled { background: #e4e4e4; color: #999; cursor: default; }
 .btn-line { background: #fff; border: 1px dashed var(--ink); padding: 12px 22px; cursor: pointer; margin-top: 12px; min-height: 44px; }
 .btn-line:hover { border-color: var(--blue); color: var(--blue); }
@@ -178,7 +178,7 @@ body.admin .ph-del { display: block; }
 .flow-bar .seg { display: flex; align-items: center; padding-left: 8px; font-size: 12px; color: #fff; }
 .flow-bar .seg i { font-style: normal; }
 .flow-bar .s0 { background: var(--blue); }
-.flow-bar .s1 { background: #6c6cff; }
+.flow-bar .s1 { background: #8a5a5d; }
 @media (max-width: 860px) {
   .flow-row { flex-direction: column; }
   .flow-node { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 14px; }
