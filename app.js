@@ -119,8 +119,22 @@
   });
 
   /* ---------- 소개: 바텐더 ---------- */
+  let btSort = "no";
+  const VOTE_KEY = "gatchi-bar-vote"; // 이 기기에서 마지막으로 투표한 바텐더 (하트 표시용)
+  const tally = () => {
+    const t = {};
+    B.data.votes.forEach((v) => { if (v.bt) t[v.bt] = (t[v.bt] || 0) + 1; });
+    return t;
+  };
   function renderBartenders() {
-    const list = B.data.settings.bartenders;
+    const all = B.data.settings.bartenders;
+    const votes = tally();
+    const myVote = ls.get(VOTE_KEY);
+    const vc = (b) => Math.max(0, Number(votes[b.id]) || 0);
+    let list = all.map((b, i) => ({ b, i }));
+    if (btSort === "pop" && !admin) list = list.slice().sort((x, y) => vc(y.b) - vc(x.b) || x.i - y.i);
+    const rankOf = (b) => 1 + all.filter((x) => vc(x) > vc(b)).length;
+    $("#btSort").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x.dataset.sort === btSort));
     if (!list.length) {
       $("#bartenders").innerHTML = [1, 2, 3, 4]
         .map((i) => `<div class="bt"><figure class="ph empty"><span class="ph-label">바텐더 ${i}</span></figure><p class="bt-nick muted">준비 중</p></div>`)
@@ -129,9 +143,10 @@
     }
     $("#bartenders").innerHTML = list
       .map(
-        (b, i) => `<div class="bt" data-bt="${esc(b.id)}">
+        ({ b, i }) => `<div class="bt" data-bt="${esc(b.id)}">
           ${photo("bt_" + b.id, "바텐더 사진", 800)}
-          <p class="bt-label">BARTENDER ${pad(i + 1)}</p>
+          <div class="bt-row"><p class="bt-label">BARTENDER ${pad(i + 1)}${btSort === "pop" && vc(b) > 0 ? ` · <b class="bt-rank">${rankOf(b)}위</b>` : ""}</p>
+            <button type="button" class="bt-vote${myVote === b.id ? " on" : ""}" data-vote="${esc(b.id)}" aria-label="투표">${myVote === b.id ? "♥" : "♡"} <span>${vc(b)}</span></button></div>
           ${admin
             ? `<input class="bt-input" type="text" maxlength="20" placeholder="닉네임 입력" value="${esc(b.nickname)}" data-nick="${esc(b.id)}">
                <div class="bt-tools">
@@ -167,6 +182,11 @@
       });
       return;
     }
+    const vb = e.target.closest("[data-vote]");
+    if (vb) {
+      openVote(vb.dataset.vote);
+      return;
+    }
     const rm = e.target.closest("[data-rmbt]");
     if (rm) {
       confirmTwice(rm, "한 번 더 누르면 삭제", async () => {
@@ -176,6 +196,61 @@
         toast("바텐더를 삭제했어요");
       });
     }
+  });
+
+  $("#btSort").addEventListener("click", (e) => {
+    const s = e.target.closest("[data-sort]");
+    if (!s) return;
+    btSort = s.dataset.sort;
+    renderBartenders();
+    $("#bartenders").scrollLeft = 0;
+    if (btSort === "pop" && admin) toast("관리자 모드에서는 순서 편집을 위해 번호순으로 보여요");
+  });
+  $("#btVoteReset").addEventListener("click", (e) => {
+    confirmTwice(e.currentTarget, "한 번 더 누르면 초기화", async () => {
+      try {
+        for (const v of B.data.votes.slice()) await B.deleteItem("votes", v.id);
+        toast("투표를 초기화했어요");
+      } catch (err) { console.error(err); toast("초기화하지 못했어요. 다시 해 주세요"); }
+    });
+  });
+
+  /* ---------- 인기투표: 팀코드 + 이름 = 1인 1표 ---------- */
+  let voteBt = null;
+  function findTeam(code) {
+    for (const cr of C.rounds) for (const s of round(cr.no).slots) if (s && s.code === code) return { cr, s };
+    return null;
+  }
+  function openVote(btId) {
+    const bt = B.data.settings.bartenders.find((x) => x.id === btId);
+    if (!bt) return;
+    voteBt = btId;
+    $("#voteTitle").textContent = `${bt.nickname || "이 바텐더"}에게 투표`;
+    $("#voteErr").hidden = true;
+    $("#vCode").value = ls.get("gatchi-bar-mycode") || "";
+    $("#voteSubmit").disabled = false;
+    $("#vote").hidden = false;
+    $("#vCode").focus();
+  }
+  $("#voteCancel").addEventListener("click", () => ($("#vote").hidden = true));
+  $("#voteForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const err = (m) => { $("#voteErr").textContent = m; $("#voteErr").hidden = false; };
+    const code = $("#vCode").value.trim();
+    if (!/^\d{4}$/.test(code)) return err("팀코드는 숫자 4자리예요");
+    const t = findTeam(code);
+    if (!t) return err("이 팀코드로 된 예약이 없어요. 다시 확인해 주세요");
+    if (t.s.status === "노쇼") return err("부스에 참여한 팀만 투표할 수 있어요");
+    $("#voteSubmit").disabled = true;
+    try {
+      const r = await B.claimVote(t.s.id, { bt: voteBt, round: t.cr.no, at: Date.now(), dev: DEV });
+      if (!r.ok) { $("#voteSubmit").disabled = false; return err(r.msg); }
+      ls.set(VOTE_KEY, voteBt);
+      ls.set("gatchi-bar-mycode", code);
+      $("#vote").hidden = true;
+      toast(r.left > 0 ? "투표했어요! 이 팀코드로 1표 더 할 수 있어요 (짝의 폰으로)" : "투표했어요! 이 팀코드의 2표를 다 썼어요");
+      renderBartenders();
+    } catch (ex) { console.error(ex); $("#voteSubmit").disabled = false; err("투표하지 못했어요. 다시 눌러 주세요"); }
   });
 
   /* ---------- 소개: 나머지 ---------- */
@@ -217,9 +292,11 @@
   function renderVideos() {
     const v = B.data.settings.videos;
     if (!v.length) {
+      $("#videos").classList.remove("single");
       $("#videos").innerHTML = `<div class="video-empty"><b>영상 준비 중</b><span>진행 방법 영상을 찍어서 곧 올릴게요</span></div>`;
       return;
     }
+    $("#videos").classList.toggle("single", v.length === 1);
     $("#videos").innerHTML = v
       .map((x) => {
         const id = ytId(x.url);
@@ -354,11 +431,59 @@
 
   /* ---------- 예약 탭 ---------- */
   $("#reserveLead").innerHTML = `${esc(C.date)} 당일, 라운드마다 시작 ${C.ticketOpenBefore}분 전에 예약이 열려요. 먼저 누른 순서대로 라운드당 ${C.teamsPerRound}팀까지 확정돼요.`;
+  $("#guideSteps").innerHTML = [
+    `<b>${esc(C.date)} 당일</b>에만 예약할 수 있어요. 라운드마다 <b>시작 ${C.ticketOpenBefore}분 전</b>에 예약 버튼이 열리고, ${C.ticketCloseAfter ? `시작 ${C.ticketCloseAfter}분 뒤에` : "라운드가 시작하면"} 닫혀요.`,
+    `원하는 라운드의 <b>예약하기</b>를 누르고 <b>내 이름, 짝 이름, 팀코드(숫자 4자리)</b>를 적어요. 팀코드는 직접 정하고, 다른 팀이 쓰는 숫자는 쓸 수 없어요.`,
+    `<b>먼저 누른 순서대로</b> 라운드당 ${C.teamsPerRound}팀까지 확정돼요. 2인 1팀이고, 한 폰으로는 한 팀만 예약할 수 있어요.`,
+    `예약이 되면 이 탭 위쪽 <b>내 예약</b> 카드에 라운드, 팀 번호, 팀코드가 나와요. 못 가게 되면 라운드 시작 전까지 <b>예약 취소하기</b>를 눌러 주세요.`,
+    `라운드 시작 시간에 맞춰 <b>${esc(C.room)}</b>으로 와 주세요. 참가비는 없어요.`,
+  ].map((x) => `<li>${x}</li>`).join("");
+  function setGuide(open) {
+    $("#guideBody").hidden = !open;
+    $("#guideToggle").setAttribute("aria-expanded", String(open));
+    $("#guide").classList.toggle("open", open);
+    $("#guideToggle").querySelector("b").textContent = open ? "예약 방법 접기" : "예약 방법 보기";
+    if (!open) { $("#guideRead").checked = false; $("#guideClose").disabled = true; }
+  }
+  $("#guideToggle").addEventListener("click", () => {
+    if ($("#guideBody").hidden) return setGuide(true);
+    if (!$("#guideRead").checked) {
+      toast("아래 '다 읽었어요'에 체크해야 접을 수 있어요");
+      $("#guideRead").closest("label").classList.add("shake");
+      setTimeout(() => $("#guideRead").closest("label").classList.remove("shake"), 600);
+      $("#guideRead").scrollIntoView({ block: "center", behavior: "smooth" });
+      return;
+    }
+    setGuide(false);
+  });
+  $("#guideRead").addEventListener("change", () => ($("#guideClose").disabled = !$("#guideRead").checked));
+  $("#guideClose").addEventListener("click", () => {
+    setGuide(false);
+    $("#guide").scrollIntoView({ block: "start", behavior: "smooth" });
+  });
   function countdown(sec) {
     if (sec <= 0) return "";
     const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
     return h ? `${h}시간 ${m}분 남음` : `${pad(m)}:${pad(s)} 남음`;
   }
+  // 내 예약 취소: 라운드 시작 전, 상태가 '확정'일 때만
+  const canCancel = (a) => (a.s.status || "확정") === "확정" && (today() !== C.eventDate || nowMin() < toMin(a.cr.start));
+  $("#mine").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-mycancel]");
+    if (!b) return;
+    confirmTwice(b, "한 번 더 누르면 취소돼요", async () => {
+      const no = Number(b.dataset.mycancel), sid = b.dataset.sid;
+      try {
+        const res = await B.mutateRound(no, (r) => {
+          const i = r.slots.findIndex((s) => s && s.id === sid && s.by === DEV);
+          if (i < 0) return { ok: false, msg: "예약을 찾지 못했어요" };
+          r.slots[i] = null;
+          return { ok: true };
+        });
+        toast(res.ok ? "예약을 취소했어요" : res.msg);
+      } catch (err) { console.error(err); toast("취소하지 못했어요. 다시 눌러 주세요"); }
+    });
+  });
   function renderMine() {
     const act = myActive(), rej = myRejected();
     let html = "";
@@ -368,7 +493,9 @@
         <span class="tag">내 예약 · ${esc(a.s.status || "확정")}</span>
         <b>${a.cr.no}라운드 ${a.i + 1}번 팀</b>
         <span>${esc(namesText(a.s))}</span>
+        ${a.s.code ? `<span>팀코드 <b class="code-inline">${esc(a.s.code)}</b></span>` : ""}
         <span class="muted">${a.cr.start} 시작 · ${esc(C.room)}</span>
+        ${canCancel(a) ? `<button type="button" class="mine-cancel" data-mycancel="${a.cr.no}" data-sid="${esc(a.s.id)}">예약 취소하기</button>` : ""}
       </div>`;
     }
     if (rej.length && (!act.length || (rej[0].s.rejectedAt || 0) > (act[0].s.at || 0))) {
@@ -401,10 +528,11 @@
         const can = st === "open" && !hasMine;
         btn = `<button class="btn-blue" data-book="${cr.no}" ${can ? "" : "disabled"}>${
           st === "open" && hasMine ? "이미 예약했어요" : st === "full" ? "마감" : "예약하기"}</button>`;
-        const dots = r.slots.map((s) => `<i class="${s ? "on" : ""}"></i>`).join("");
+        const taken = r.slots.filter(Boolean).length;
+        const dots = r.slots.map((s) => `<i class="${s ? "on" : ""}"></i>`).join("") + `<em>${taken}/${r.slots.length}팀</em>`;
         return `<div class="tk ${st}">
           <div class="tk-l"><b>${cr.no}라운드</b><span class="muted">${cr.start}–${cr.end}</span></div>
-          <div class="tk-m"><span class="tk-st">${label}</span><span class="dots" title="찬 자리">${dots}</span></div>
+          <div class="tk-m"><span class="tk-st">${label}</span><span class="seats" title="예약된 팀 수">${dots}</span></div>
           <div class="tk-r">${btn}</div>
         </div>${cr.end === C.breakTime.start ? `<div class="break-row">${C.breakTime.start}–${C.breakTime.end} ${esc(C.breakTime.label)}</div>` : ""}`;
       })
@@ -426,6 +554,7 @@
     $("#ticketCancel").textContent = "취소";
     $("#tName1").value = ls.get("gatchi-bar-myname") || "";
     $("#tName2").value = "";
+    $("#tCode").value = "";
     $("#ticket").hidden = false;
     ($("#tName1").value ? $("#tName2") : $("#tName1")).focus();
   });
@@ -437,6 +566,9 @@
     const a = $("#tName1").value.trim().replace(/\s+/g, " "), b = $("#tName2").value.trim().replace(/\s+/g, " ");
     if (!NAME_OK.test(a) || !NAME_OK.test(b)) return err("이름은 한글이나 영어로 2~10글자로 적어 주세요");
     if (a === b) return err("두 사람 이름이 같아요");
+    const code = $("#tCode").value.trim();
+    if (!/^\d{4}$/.test(code)) return err("팀코드는 숫자 4자리로 정해 주세요");
+    if (findTeam(code)) return err("이미 다른 팀이 쓰는 팀코드예요. 다른 숫자로 정해 주세요");
     if (myActive().length) return err("이 폰으로는 이미 예약했어요");
     const cr = C.rounds.find((x) => x.no === bookingNo);
     $("#ticketSubmit").disabled = true;
@@ -448,9 +580,10 @@
         if (st === "full") return { ok: false, msg: "아쉽게도 방금 마감됐어요" };
         if (st !== "open") return { ok: false, msg: "지금은 예약 시간이 아니에요" };
         if (r.slots.some((s) => s && s.by === DEV)) return { ok: false, msg: "이 폰으로는 이미 예약했어요" };
+        if (r.slots.some((s) => s && s.code === code)) return { ok: false, msg: "이미 다른 팀이 쓰는 팀코드예요. 다른 숫자로 정해 주세요" };
         const idx = r.slots.findIndex((s) => !s);
         if (idx < 0) return { ok: false, msg: "아쉽게도 방금 마감됐어요" };
-        r.slots[idx] = { id: rid(), names: [a, b], status: "확정", at: Date.now(), by: DEV };
+        r.slots[idx] = { id: rid(), names: [a, b], code, status: "확정", at: Date.now(), by: DEV };
         return { ok: true, idx };
       });
     } catch (x) {
@@ -460,12 +593,13 @@
     $("#ticketSubmit").textContent = "예약하기";
     if (!res.ok) { $("#ticketSubmit").disabled = false; return err(res.msg); }
     ls.set("gatchi-bar-myname", a);
+    ls.set("gatchi-bar-mycode", code);
     $("#ticketFields").hidden = true;
     $("#ticketErr").hidden = true;
     $("#ticketSubmit").hidden = true;
     $("#ticketCancel").textContent = "닫기";
     $("#ticketResult").hidden = false;
-    $("#ticketResult").innerHTML = `<b>예약 확정!</b><span>${cr.no}라운드 ${res.idx + 1}번 팀</span><span>${esc(a)} · ${esc(b)}</span><span class="muted">${cr.start}에 시작해요 · ${esc(C.room)}</span>`;
+    $("#ticketResult").innerHTML = `<b>예약 확정!</b><span>${cr.no}라운드 ${res.idx + 1}번 팀</span><span>${esc(a)} · ${esc(b)}</span><span class="code-big">팀코드 <b>${esc(code)}</b></span><span class="muted">${cr.start}에 시작해요 · ${esc(C.room)} · 팀코드는 투표할 때 써요</span>`;
   });
 
   /* ---------- 접수 현황 ---------- */
@@ -521,7 +655,7 @@
                   <button class="st-add" data-addw="${cr.no}" data-i="${i}">추가</button></div>`;
               return `<div class="slot"><span class="no">${i + 1}</span>
                 <input type="text" value="${esc(namesText(s))}" data-edit="${cr.no}" data-i="${i}" title="이름 고치기 (· 로 구분)">
-                ${s.by === "admin" ? '<span class="src">현장</span>' : '<span class="src">예약</span>'}
+                ${s.by === "admin" ? '<span class="src">현장</span>' : '<span class="src">예약</span>'}${s.code ? `<span class="src code">코드 ${esc(s.code)}</span>` : ""}
                 <button class="st st${STATUS.indexOf(s.status) < 0 ? 0 : STATUS.indexOf(s.status)}" data-cycle="${cr.no}" data-i="${i}">${esc(s.status || "확정")}</button>
                 <button class="st-rej" data-rej="${cr.no}" data-i="${i}">반려</button></div>`;
             }
@@ -608,11 +742,13 @@
       const inp = $(`input[data-walkin="${t.dataset.addw}"][data-i="${i}"]`);
       const names = (inp ? inp.value : "").split(/[·,\/]/).map((x) => x.trim()).filter(Boolean);
       if (!names.length) { toast("이름을 먼저 적어 주세요 (두 명은 · 나 , 로 구분)"); return; }
+      let wcode;
+      do { wcode = String(Math.floor(Math.random() * 10000)).padStart(4, "0"); } while (findTeam(wcode));
       const res = await B.mutateRound(Number(t.dataset.addw), (r) => {
         if (r.slots[i]) return { ok: false, msg: "그 사이에 다른 예약이 들어왔어요" };
-        r.slots[i] = { id: rid(), names, status: "확정", at: Date.now(), by: "admin" };
+        r.slots[i] = { id: rid(), names, code: wcode, status: "확정", at: Date.now(), by: "admin" };
       });
-      toast(res.ok === false ? res.msg : "현장 접수를 추가했어요");
+      toast(res.ok === false ? res.msg : `현장 접수를 추가했어요 · 팀코드 ${wcode}를 알려 주세요`);
     }
   });
   $("#rounds").addEventListener("keydown", (e) => {
@@ -875,7 +1011,7 @@
     pending = false;
     const S = B.data.settings;
     const btKeys = S.bartenders.map((b) => "bt_" + b.id);
-    once("bt", admin + JSON.stringify(S.bartenders) + assetSig(btKeys), () => { renderBartenders(); renderFoot(); });
+    once("bt", admin + btSort + JSON.stringify(S.bartenders) + JSON.stringify(B.data.votes.map((v) => v.id + v.bt)) + assetSig(btKeys), () => { renderBartenders(); renderFoot(); });
     once("mood", admin + assetSig(["mood1", "mood2", "mood3"]), renderMood);
     once("vid", JSON.stringify(S.videos), renderVideos);
     once("rec", admin + assetSig(C.recipes.map((r) => r.image)), renderRecipes);

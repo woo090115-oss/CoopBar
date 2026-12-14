@@ -4,10 +4,11 @@
   - 비어 있으면 '테스트 모드' → 이 기기 브라우저(localStorage)에만 저장
   저장하는 것:
     rounds/{번호}   : { override, slots[팀수], rejected[] }
-    settings/main  : { bartenders[{id,nickname}], videos[{id,title,url}] }
+    settings/main  : { bartenders[{id,nickname}], videos[{id,title,url}], votes{바텐더id: 표수} }
     assets/{이름}   : { data(사진 dataURL) }
     qna/{id}       : { cat, q, a, name, pinned, order, at }
     reviews/{id}   : { img(사진 dataURL), text, name, pinned, order, at }
+    votes/{예약id_0 또는 _1} : { bt(바텐더id), round, at, dev }  ← 팀코드 하나당 2표 (이름은 안 받음)
 */
 const Backend = (() => {
   const C = CONFIG;
@@ -15,8 +16,8 @@ const Backend = (() => {
   const LKEY = "gatchi-bar-v2";
   const AKEY = (k) => "gatchi-bar-asset-" + k;
   const listeners = new Set();
-  const data = { rounds: {}, settings: { bartenders: [], videos: [] }, assets: {}, qna: [], reviews: [] };
-  const COLS = ["qna", "reviews"];
+  const data = { rounds: {}, settings: { bartenders: [], videos: [] }, assets: {}, qna: [], reviews: [], votes: [] };
+  const COLS = ["qna", "reviews", "votes"];
   const rid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
   let mode = "local";
   let fb = null; // { db, fs }
@@ -42,6 +43,7 @@ const Backend = (() => {
     return {
       bartenders: Array.isArray(d.bartenders) ? d.bartenders : [],
       videos: Array.isArray(d.videos) ? d.videos : [],
+      votes: d.votes && typeof d.votes === "object" ? d.votes : {},
     };
   }
   const emit = () => listeners.forEach((f) => { try { f(data); } catch (e) { console.error(e); } });
@@ -63,7 +65,7 @@ const Backend = (() => {
     } catch (e) {}
   }
   function localSave() {
-    return ls.set(LKEY, JSON.stringify({ rounds: data.rounds, settings: data.settings, qna: data.qna, reviews: data.reviews }));
+    return ls.set(LKEY, JSON.stringify({ rounds: data.rounds, settings: data.settings, qna: data.qna, reviews: data.reviews, votes: data.votes }));
   }
 
   /* ---------- Firebase ---------- */
@@ -206,6 +208,47 @@ const Backend = (() => {
       }
       localLoad();
       data[col].push(Object.assign(item, { id: rid() }));
+      if (!localSave()) { localLoad(); return { ok: false, msg: "저장 공간이 부족해요" }; }
+      emit();
+      return { ok: true };
+    },
+    // 팀코드 표 쓰기: base_0, base_1 중 빈 칸 하나를 '한 번에' 차지 (동시에 눌러도 2표를 넘지 않음)
+    async claimVote(base, obj) {
+      const ids = [base + "_0", base + "_1"];
+      const pick = (docs) => {
+        if (docs.some((d) => d && d.dev && d.dev === obj.dev)) return { ok: false, msg: "이 기기로는 이 팀코드로 이미 투표했어요. 짝의 폰으로 투표해 주세요" };
+        const i = docs.findIndex((d) => !d);
+        if (i < 0) return { ok: false, msg: "이 팀코드의 투표 2표를 이미 다 썼어요" };
+        return { ok: true, i, left: docs.filter((d) => !d).length - 1 };
+      };
+      if (mode === "firebase") {
+        const { db, fs } = fb;
+        const refs = ids.map((id) => fs.doc(db, "votes", id));
+        return fs.runTransaction(db, async (tx) => {
+          const snaps = [await tx.get(refs[0]), await tx.get(refs[1])];
+          const res = pick(snaps.map((s) => (s.exists() ? s.data() : null)));
+          if (res.ok) tx.set(refs[res.i], obj);
+          return res;
+        });
+      }
+      localLoad();
+      const res = pick(ids.map((id) => data.votes.find((v) => v.id === id) || null));
+      if (!res.ok) return res;
+      data.votes.push(Object.assign({}, obj, { id: ids[res.i] }));
+      if (!localSave()) { localLoad(); return { ok: false, msg: "저장 공간이 부족해요" }; }
+      emit();
+      return res;
+    },
+    // id 를 정해서 저장 (있으면 덮어씀)
+    async setItem(col, id, obj) {
+      if (mode === "firebase") {
+        const { db, fs } = fb;
+        await fs.setDoc(fs.doc(db, col, id), obj);
+        return { ok: true };
+      }
+      localLoad();
+      data[col] = data[col].filter((x) => x.id !== id);
+      data[col].push(Object.assign({}, obj, { id }));
       if (!localSave()) { localLoad(); return { ok: false, msg: "저장 공간이 부족해요" }; }
       emit();
       return { ok: true };

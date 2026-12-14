@@ -54,6 +54,14 @@
           <h2>오늘의 바텐더</h2>
           <span class="muted">팀마다 바텐더 한 명이 진행과 퀴즈를 맡아요</span>
         </div>
+        <div class="bt-bar">
+          <div class="seg" id="btSort">
+            <button type="button" data-sort="no" class="on">번호순</button>
+            <button type="button" data-sort="pop">인기순</button>
+          </div>
+          <p class="bt-vote-msg"><b>오늘의 바텐더를 뽑아 주세요!</b> <span class="muted" id="btVoteNote">♥를 누르고 예약 때 만든 팀코드를 넣으면 투표돼요 · 팀코드 하나당 2표 · 이름은 안 받아요</span></p>
+          <button type="button" class="link danger admin-only-inline" id="btVoteReset">투표 초기화</button>
+        </div>
       </div>
       <div class="bartenders" id="bartenders"></div>
       <div class="wrap admin-only">
@@ -70,7 +78,7 @@
 
         <div class="sec-head">
           <h2>진행 순서</h2>
-          <span class="muted">한 팀 약 25분 · 단계별 시간은 리허설 후 바뀔 수 있어요</span>
+          <span class="muted">한 팀 약 25분 · 단계별 시간은 여유 있게 넉넉히 잡아 둔 시간이에요</span>
         </div>
         <div class="steps" id="steps"></div>
       </div>
@@ -112,7 +120,7 @@
           <button class="btn-blue" type="submit">영상 추가</button>
         </form>
 
-        <div class="sec-head"><h2>한눈에 보는 흐름</h2><span class="muted">자리 배치는 교실 사정에 따라 달라질 수 있어요</span></div>
+        <div class="sec-head"><h2>한눈에 보는 흐름</h2><span class="muted">단계별 시간은 여유 있게 넉넉히 잡아 둔 시간이에요</span></div>
         <div class="flow" id="flow"></div>
 
         <div class="sec-head"><h2>단계별 자세히</h2><span class="muted">한 팀 약 25분</span></div>
@@ -145,7 +153,21 @@
       <div class="wrap">
         <h1 class="headline">예약.</h1>
         <p class="lead" id="reserveLead"></p>
-        <p class="name-note"><b>예약할 때 이름을 정확히 입력해 주세요.</b> 이름이 이상하면 관리자가 반려할 수 있어요.</p>
+        <div class="guide" id="guide">
+          <button type="button" class="guide-toggle" id="guideToggle" aria-expanded="false" aria-controls="guideBody">
+            <span>예약 어떻게 하나요? <b>예약 방법 보기</b></span><i class="chev" aria-hidden="true"></i>
+          </button>
+          <div class="guide-body" id="guideBody" hidden>
+            <ol class="guide-steps" id="guideSteps"></ol>
+            <div class="guide-notes">
+              <p class="name-note"><b>이름을 정확히 입력해 주세요.</b> 이름이 이상하면 관리자가 반려할 수 있어요.</p>
+              <p class="name-note"><b>팀코드(숫자 4자리)는 꼭 기억해 두세요.</b> 부스를 다녀온 뒤 소개 탭에서 바텐더 인기투표를 할 때 팀코드만 넣으면 돼요. 이름은 안 받아요. 팀코드 하나로 2표(두 사람이 한 표씩)를 할 수 있어요.</p>
+              <p class="name-note soft">마감된 라운드도 <b>예약한 팀이 취소하거나 반려되면</b> 자리가 다시 생길 수 있어요. 예약이 열려 있는 동안 가끔 다시 확인해 보세요.</p>
+            </div>
+            <label class="guide-check"><input type="checkbox" id="guideRead"> 위 내용을 다 읽었어요</label>
+            <button type="button" class="btn-blue" id="guideClose" disabled>확인하고 접기</button>
+          </div>
+        </div>
         <div class="mine" id="mine"></div>
         <div id="ticketList"></div>
       </div>
@@ -225,6 +247,20 @@
     <div class="big-inner" id="bigInner"></div>
   </div>
 
+  <!-- 투표 창 -->
+  <div class="modal" id="vote" hidden>
+    <form class="modal-box" id="voteForm">
+      <h2 id="voteTitle">바텐더 투표</h2>
+      <p class="muted small">예약할 때 만든 팀코드만 넣으면 돼요. 이름은 안 받아요. 팀코드 하나로 2표(두 사람이 한 표씩)까지 할 수 있고, 한 번 한 투표는 바꿀 수 없어요.</p>
+      <label class="fld"><span>팀코드 (숫자 4자리)</span><input type="text" id="vCode" maxlength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="off"></label>
+      <p class="err" id="voteErr" hidden></p>
+      <div class="modal-btns">
+        <button type="button" class="link" id="voteCancel">취소</button>
+        <button type="submit" class="btn-blue" id="voteSubmit">투표하기</button>
+      </div>
+    </form>
+  </div>
+
   <!-- 예약 창 -->
   <div class="modal" id="ticket" hidden>
     <form class="modal-box" id="ticketForm">
@@ -234,6 +270,8 @@
       <div id="ticketFields">
         <label class="fld"><span>내 이름</span><input type="text" id="tName1" maxlength="10" autocomplete="off" placeholder="예: 홍길동"></label>
         <label class="fld"><span>짝 이름</span><input type="text" id="tName2" maxlength="10" autocomplete="off" placeholder="예: 김철수"></label>
+        <label class="fld"><span>팀코드 (숫자 4자리 · 직접 정하기)</span><input type="text" id="tCode" maxlength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="예: 0723"></label>
+        <p class="code-note">팀코드는 <b>바텐더 인기투표</b>할 때 써요(팀당 2표). 두 사람 모두 기억해 두세요.</p>
       </div>
       <p class="err" id="ticketErr" hidden></p>
       <div class="ticket-result" id="ticketResult" hidden></div>
