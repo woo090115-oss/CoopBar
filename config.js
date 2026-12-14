@@ -22,12 +22,12 @@ const CONFIG = {
     - 넣는 법은 README.md '예약 시스템 켜기' 참고
   */
   firebase: {
-    apiKey: "",
-    authDomain: "",
-    projectId: "",
-    storageBucket: "",
-    messagingSenderId: "",
-    appId: "",
+    apiKey: "AIzaSyAhSI7tWTvFngPq5ZNMfsrFRFfrqtPefhg",
+    authDomain: "coopbar-db96b.firebaseapp.com",
+    projectId: "coopbar-db96b",
+    storageBucket: "coopbar-db96b.firebasestorage.app",
+    messagingSenderId: "43410960026",
+    appId: "1:43410960026:web:22a114de3bee89b03e3923",
   },
 
   festival: "DHI모자이크 학술제",
