@@ -36,7 +36,7 @@ const CONFIG = {
   // 운영 정보
   eventDate: "2026-12-23",   // 예약(티케팅)은 이 날짜에만 자동으로 열림
   date: "12월 23일 (수)",
-  room: "M315",
+  room: "M316",
   hours: "8:30 – 12:10",
   teamsPerRound: 4,          // 라운드당 받는 팀 수
   minutesPerTeam: 25,
