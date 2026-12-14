@@ -346,3 +346,6 @@ button.st, .st-add, .st-rej { cursor: pointer; min-height: 38px; }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 70; background: #111; color: #fff; padding: 10px 18px; font-size: 14px; max-width: calc(100% - 32px); }
 .toast[hidden] { display: none; }
 body.loading main { opacity: .4; }
+
+.name-note { margin: 6px 0 14px; padding: 10px 14px; border-left: 3px solid var(--blue); background: #f8f0f0; font-size: 15px; max-width: 760px; }
+.name-note b { font-weight: 800; }
