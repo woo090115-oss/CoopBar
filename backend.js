@@ -92,6 +92,7 @@ const Backend = (() => {
 
   return {
     get mode() { return mode; },
+    lastError: "",
     data,
     subscribe(f) { listeners.add(f); },
 
@@ -104,6 +105,7 @@ const Backend = (() => {
           return mode;
         } catch (e) {
           console.error("Firebase 연결 실패 → 테스트 모드", e);
+          this.lastError = String((e && (e.code || e.message)) || e);
         }
       }
       mode = "local";

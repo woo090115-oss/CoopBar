@@ -563,7 +563,7 @@
     const modeTxt =
       B.mode === "firebase"
         ? '<span class="ok">Firebase 연결됨 · 모든 폰이 같은 예약을 봐요</span>'
-        : '<span class="warn">테스트 모드 · 이 기기에만 저장돼요. 실제 예약을 받으려면 config.js에 Firebase 설정 필요</span>';
+        : '<span class="warn">테스트 모드 · 이 기기에만 저장돼요. 실제 예약을 받으려면 config.js에 Firebase 설정 필요' + (B.lastError ? '<br>연결 실패 원인: ' + B.lastError.replace(/</g, "&lt;") : "") + '</span>';
     $("#adminBar").innerHTML = `${modeTxt}
       <span>예약 ${total} / ${C.rounds.length * C.teamsPerRound}팀</span><span>도착 ${arrived}</span><span>완료 ${done}</span><span>노쇼 ${noshow}</span><span>반려 ${rej}</span>
       <small>상태 버튼: 확정 → 도착 → 완료 → 노쇼 · 반려를 두 번 누르면 자리가 비고 다시 예약 가능해져요</small>`;
