@@ -447,3 +447,5 @@ body.loading main { opacity: .4; }
 .guide-check input { width: 20px; height: 20px; accent-color: #391214; flex: none; }
 .guide-check.shake { animation: shake .45s; border-style: solid; }
 @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.guide-need { max-width: 760px; margin: 4px 0 8px; font-size: 14px; color: var(--red); }
+.guide-need[hidden] { display: none; }

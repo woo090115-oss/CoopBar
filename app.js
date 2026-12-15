@@ -456,7 +456,12 @@
     }
     setGuide(false);
   });
-  $("#guideRead").addEventListener("change", () => ($("#guideClose").disabled = !$("#guideRead").checked));
+  const GUIDE_KEY = "gatchi-bar-guide-read";
+  const guideDone = () => ls.get(GUIDE_KEY) === "1";
+  $("#guideRead").addEventListener("change", () => {
+    $("#guideClose").disabled = !$("#guideRead").checked;
+    if ($("#guideRead").checked) { ls.set(GUIDE_KEY, "1"); renderTickets(); }
+  });
   $("#guideClose").addEventListener("click", () => {
     setGuide(false);
     $("#guide").scrollIntoView({ block: "start", behavior: "smooth" });
@@ -510,6 +515,7 @@
   }
   function renderTickets() {
     const hasMine = myActive().length > 0;
+    $("#guideNeed").hidden = guideDone() || hasMine;
     const sec = nowSec();
     $("#ticketList").innerHTML = C.rounds
       .map((cr) => {
@@ -542,6 +548,12 @@
   $("#ticketList").addEventListener("click", (e) => {
     const b = e.target.closest("[data-book]");
     if (!b || b.disabled) return;
+    if (!guideDone()) {
+      setGuide(true);
+      toast("예약 방법을 먼저 읽고 '다 읽었어요'에 체크해 주세요");
+      $("#guide").scrollIntoView({ block: "start", behavior: "smooth" });
+      return;
+    }
     bookingNo = Number(b.dataset.book);
     const cr = C.rounds.find((x) => x.no === bookingNo);
     $("#ticketTitle").textContent = `${cr.no}라운드 예약`;
