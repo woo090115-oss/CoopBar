@@ -44,6 +44,7 @@ const CONFIG = {
   // 예약(티케팅) 규칙
   ticketOpenBefore: 5,       // 라운드 시작 몇 분 전에 예약이 열리는지
   ticketCloseAfter: 0,       // 라운드 시작 몇 분 뒤에 예약이 닫히는지 (0 = 시작하면 닫힘)
+  noshowAfter: 5,            // 라운드 시작 몇 분 뒤부터 '미도착 팀 자리 비우기'를 빨갛게 표시할지
 
   // 라운드 시간표 (기획/운영_스케줄_초안.md 기준)
   rounds: [

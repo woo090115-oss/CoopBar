@@ -4,7 +4,7 @@
   - 비어 있으면 '테스트 모드' → 이 기기 브라우저(localStorage)에만 저장
   저장하는 것:
     rounds/{번호}   : { override, slots[팀수], rejected[] }
-    settings/main  : { bartenders[{id,nickname}], videos[{id,title,url}], votes{바텐더id: 표수} }
+    settings/main  : { bartenders[{id,nickname}], videos[{id,title,url}], notice{text,on}, shift{라운드:분}, ext{라운드:분}, made{메뉴:잔} }
     assets/{이름}   : { data(사진 dataURL) }
     qna/{id}       : { cat, q, a, name, pinned, order, at }
     reviews/{id}   : { img(사진 dataURL), text, name, pinned, order, at }
@@ -44,6 +44,11 @@ const Backend = (() => {
       bartenders: Array.isArray(d.bartenders) ? d.bartenders : [],
       videos: Array.isArray(d.videos) ? d.videos : [],
       votes: d.votes && typeof d.votes === "object" ? d.votes : {},
+      // 당일 운영용
+      notice: d.notice && typeof d.notice === "object" ? d.notice : { text: "", on: false },
+      shift: d.shift && typeof d.shift === "object" ? d.shift : {}, // 라운드별 지연(분): 시작·끝 모두 밀림
+      ext: d.ext && typeof d.ext === "object" ? d.ext : {},       // 진행 중 라운드 끝만 늘림(분)
+      made: d.made && typeof d.made === "object" ? d.made : {},   // 메뉴별 만든 잔 수
     };
   }
   const emit = () => listeners.forEach((f) => { try { f(data); } catch (e) { console.error(e); } });

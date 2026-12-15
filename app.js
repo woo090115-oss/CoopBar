@@ -69,6 +69,25 @@
   const nowSec = () => { const d = new Date(); return d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds(); };
   const nowMin = () => Math.floor(nowSec() / 60);
 
+  /* ---------- 진행 지연: 관리자가 미룬 시간만큼 라운드 시간표를 밀기 ---------- */
+  const BASE = C.rounds.map((r) => ({ start: r.start, end: r.end }));
+  const BASE_BREAK = { start: C.breakTime.start, end: C.breakTime.end };
+  const BASE_CLOSE = C.closeTime;
+  const num = (v) => Math.max(0, Number(v) || 0);
+  function applyShift() {
+    const S = B.data.settings, sh = S.shift || {}, ex = S.ext || {};
+    C.rounds.forEach((r, i) => {
+      const s = num(sh[r.no]), e = num(ex[r.no]);
+      r.start = fmt(toMin(BASE[i].start) + s);
+      r.end = fmt(toMin(BASE[i].end) + s + e);
+    });
+    const bi = BASE.findIndex((b) => b.end === BASE_BREAK.start), ai = BASE.findIndex((b) => b.start === BASE_BREAK.end);
+    C.breakTime.start = bi >= 0 ? C.rounds[bi].end : BASE_BREAK.start;
+    C.breakTime.end = ai >= 0 ? C.rounds[ai].start : BASE_BREAK.end;
+    const L = C.rounds.length - 1;
+    C.closeTime = fmt(toMin(C.rounds[L].end) + toMin(BASE_CLOSE) - toMin(BASE[L].end));
+  }
+
   /* ---------- 사진 칸 ---------- */
   function photo(slot, label, size) {
     const src = B.data.assets[slot] || "";
@@ -505,7 +524,13 @@
     }
     if (rej.length && (!act.length || (rej[0].s.rejectedAt || 0) > (act[0].s.at || 0))) {
       const r = rej[0];
-      html += `<div class="mine-card no">
+      html += r.s.noshow
+        ? `<div class="mine-card no">
+        <span class="tag">노쇼 처리</span>
+        <b>${r.cr.no}라운드에 도착 확인이 안 됐어요</b>
+        <span class="muted">시작 시간이 지나 자리를 현장에서 기다리던 팀에게 넘겼어요. ${act.length ? "" : "남은 라운드는 다시 예약할 수 있어요."}</span>
+      </div>`
+        : `<div class="mine-card no">
         <span class="tag">반려됨</span>
         <b>${r.cr.no}라운드 예약이 반려됐어요</b>
         <span class="muted">이름이 바르지 않으면 반려될 수 있어요. ${act.length ? "" : "다시 예약할 수 있어요."}</span>
@@ -676,10 +701,21 @@
               <span class="st st${Math.max(0, STATUS.indexOf(s.status))}">${esc(s.status || "확정")}</span></div>`;
           })
           .join("");
-        const rej =
-          admin && r.rejected.length
-            ? `<div class="rejected">반려 ${r.rejected.length}건: ${r.rejected.map((x) => esc(namesText(x))).join(" / ")}</div>`
-            : "";
+        const rjList = r.rejected.filter((x) => !x.noshow), nsList = r.rejected.filter((x) => x.noshow);
+        const rej = !admin ? "" :
+          (rjList.length ? `<div class="rejected">반려 ${rjList.length}건: ${rjList.map((x) => esc(namesText(x))).join(" / ")}</div>` : "") +
+          (nsList.length ? `<div class="rejected">노쇼로 자리 비움 ${nsList.length}팀: ${nsList.map((x) => esc(namesText(x))).join(" / ")}</div>` : "");
+        let arr = "";
+        if (admin) {
+          const teams = r.slots.filter(Boolean);
+          const notIn = teams.filter((x) => (x.status || "확정") === "확정" || x.status === "노쇼").length;
+          const late = isToday() && nowMin() >= toMin(cr.start) && roundPhase(cr) !== "past";
+          arr = teams.length ? `<span class="arr">도착 ${teams.length - notIn}/${teams.length}</span>` : "";
+          if (late && notIn) {
+            const warn = nowMin() >= toMin(cr.start) + (C.noshowAfter || 0);
+            arr += `<button class="ns-btn ${warn ? "warn" : ""}" data-noshow="${cr.no}">미도착 ${notIn}팀 자리 비우기</button>`;
+          }
+        }
         const ctrl = admin
           ? `<label class="ovr">예약
               <select data-ovr="${cr.no}">
@@ -690,7 +726,7 @@
           : "";
         const leftTxt = roundPhase(cr) === "past" ? '<span class="left over">끝남</span>' : left === 0 ? '<span class="left full">마감</span>' : `<span class="left">${left}자리 남음</span>`;
         return `<div class="round ${roundPhase(cr)}">
-          <div class="round-head"><b>${cr.no}라운드</b><span class="t">${cr.start}–${cr.end}</span><span class="pill p-${st}">${ST_LABEL[st]}</span>${ctrl}${leftTxt}</div>
+          <div class="round-head"><b>${cr.no}라운드</b><span class="t">${cr.start}–${cr.end}</span><span class="pill p-${st}">${ST_LABEL[st]}</span>${ctrl}${leftTxt}${arr}</div>
           ${slots}${rej}</div>${cr.end === C.breakTime.start ? `<div class="break-row">${C.breakTime.start}–${C.breakTime.end} ${esc(C.breakTime.label)}</div>` : ""}`;
       })
       .join("");
@@ -700,7 +736,7 @@
     let total = 0, arrived = 0, done = 0, noshow = 0, rej = 0;
     C.rounds.forEach((cr) => {
       const r = round(cr.no);
-      rej += r.rejected.length;
+      r.rejected.forEach((x) => (x.noshow ? noshow++ : rej++));
       r.slots.forEach((s) => {
         if (!s) return;
         total++;
@@ -715,7 +751,7 @@
         : '<span class="warn">테스트 모드 · 이 기기에만 저장돼요. 실제 예약을 받으려면 config.js에 Firebase 설정 필요' + (B.lastError ? '<br>연결 실패 원인: ' + B.lastError.replace(/</g, "&lt;") : "") + '</span>';
     $("#adminBar").innerHTML = `${modeTxt}
       <span>예약 ${total} / ${C.rounds.length * C.teamsPerRound}팀</span><span>도착 ${arrived}</span><span>완료 ${done}</span><span>노쇼 ${noshow}</span><span>반려 ${rej}</span>
-      <small>상태 버튼: 확정 → 도착 → 완료 → 노쇼 · 반려를 두 번 누르면 자리가 비고 다시 예약 가능해져요</small>`;
+      <small>상태 버튼: 확정 → 도착 → 완료 → 노쇼 · 반려를 두 번 누르면 자리가 비고 다시 예약 가능해져요 · 라운드가 시작되면 '미도착 팀 자리 비우기'로 안 온 팀을 빼고 현장 팀을 넣을 수 있어요</small>`;
   }
   const findCr = (no) => C.rounds.find((x) => x.no === Number(no));
   $("#rounds").addEventListener("change", async (e) => {
@@ -735,6 +771,25 @@
     const t = e.target.closest("button");
     if (!t) return;
     const i = Number(t.dataset.i);
+    if (t.dataset.noshow) {
+      confirmTwice(t, "한 번 더 누르면 미도착 팀이 빠져요", async () => {
+        const no = Number(t.dataset.noshow);
+        let n = 0;
+        await B.mutateRound(no, (r) => {
+          r.slots = r.slots.map((s) => {
+            if (s && ((s.status || "확정") === "확정" || s.status === "노쇼")) {
+              r.rejected.push({ ...s, noshow: true, rejectedAt: Date.now() });
+              n++;
+              return null;
+            }
+            return s;
+          });
+          if (!n) return { ok: false };
+        });
+        toast(n ? `${no}라운드 미도착 ${n}팀을 뺐어요. 빈 자리에 현장 팀을 넣어 주세요` : "뺄 팀이 없어요");
+      });
+      return;
+    }
     if (t.dataset.cycle) {
       await B.mutateRound(Number(t.dataset.cycle), (r) => {
         const s = r.slots[i];
@@ -758,7 +813,7 @@
       do { wcode = String(Math.floor(Math.random() * 10000)).padStart(4, "0"); } while (findTeam(wcode));
       const res = await B.mutateRound(Number(t.dataset.addw), (r) => {
         if (r.slots[i]) return { ok: false, msg: "그 사이에 다른 예약이 들어왔어요" };
-        r.slots[i] = { id: rid(), names, code: wcode, status: "확정", at: Date.now(), by: "admin" };
+        r.slots[i] = { id: rid(), names, code: wcode, status: "도착", at: Date.now(), by: "admin" }; // 현장 팀은 이미 와 있으니 바로 도착
       });
       toast(res.ok === false ? res.msg : `현장 접수를 추가했어요 · 팀코드 ${wcode}를 알려 주세요`);
     }
@@ -774,6 +829,154 @@
       toast("예약 기록을 지웠어요");
     })
   );
+
+  /* ---------- 운영 도구 (관리자) ---------- */
+  // 도착 확인
+  async function checkIn() {
+    const code = $("#ciCode").value.trim();
+    if (!/^\d{4}$/.test(code)) { toast("팀코드 숫자 4자리를 넣어 주세요"); return; }
+    const t = findTeam(code);
+    if (!t) { toast(`팀코드 ${code}인 팀이 없어요`); return; }
+    if (t.s.status === "도착" || t.s.status === "완료") { toast(`${t.cr.no}라운드 ${namesText(t.s)} · 이미 ${t.s.status}이에요`); $("#ciCode").value = ""; return; }
+    const res = await B.mutateRound(t.cr.no, (r) => {
+      const x = r.slots.find((s) => s && s.id === t.s.id);
+      if (!x) return { ok: false, msg: "그 사이에 예약이 바뀌었어요" };
+      x.status = "도착";
+      x.inAt = Date.now();
+    });
+    if (res && res.ok === false) { toast(res.msg); return; }
+    toast(`${t.cr.no}라운드 ${t.cr.start} · ${namesText(t.s)} 도착`);
+    $("#ciCode").value = "";
+    $("#ciCode").focus();
+  }
+  $("#ciBtn").addEventListener("click", checkIn);
+  $("#ciCode").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); checkIn(); } });
+
+  // 지금 몇 분 늦어졌는지
+  function delayNow() {
+    const S = B.data.settings, sh = S.shift || {}, ex = S.ext || {};
+    if (!isToday()) return Math.max(0, ...C.rounds.map((r) => num(sh[r.no])));
+    const n = nowInfo();
+    if (n.kind === "round") return num(sh[n.cur.no]) + num(ex[n.cur.no]);
+    return n.next ? num(sh[n.next.no]) : 0;
+  }
+  async function moveTime(d) {
+    const res = await B.updateSettings((S) => {
+      const sh = Object.assign({}, S.shift), ex = Object.assign({}, S.ext);
+      const n = isToday() ? nowInfo() : null;
+      const curNo = n && n.kind === "round" ? n.cur.no : null;
+      C.rounds.forEach((r) => {
+        if (r.no === curNo) ex[r.no] = num(num(ex[r.no]) + d);
+        else if (!isToday() || toMin(r.start) > nowMin()) sh[r.no] = num(num(sh[r.no]) + d);
+      });
+      S.shift = sh;
+      S.ext = ex;
+    });
+    if (res && res.ok === false) { toast(res.msg); return; }
+    applyShift();
+    toast(d > 0 ? `남은 진행을 ${d}분 미뤘어요` : `${-d}분 당겼어요`);
+  }
+  document.querySelectorAll("[data-delay]").forEach((b) => b.addEventListener("click", () => moveTime(Number(b.dataset.delay))));
+  $("#delayReset").addEventListener("click", (e) =>
+    confirmTwice(e.currentTarget, "한 번 더 누르면 원래 시간표로", async () => {
+      await B.updateSettings((S) => { S.shift = {}; S.ext = {}; });
+      toast("원래 시간표로 돌렸어요");
+    })
+  );
+
+  // 공지
+  $("#ntOn").addEventListener("click", async () => {
+    const text = $("#ntText").value.trim();
+    if (!text) { toast("공지 내용을 적어 주세요"); return; }
+    await B.updateSettings((S) => { S.notice = { text, on: true, at: Date.now() }; });
+    $("#ntText").value = "";
+    toast("공지를 띄웠어요. 모든 화면 위쪽에 보여요");
+  });
+  $("#ntText").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("#ntOn").click(); } });
+  $("#ntOff").addEventListener("click", async () => {
+    await B.updateSettings((S) => { S.notice = Object.assign({}, S.notice, { on: false }); });
+    toast("공지를 내렸어요");
+  });
+
+  // 만든 음료 수
+  const MENUS = C.recipes.map((r) => r.name);
+  $("#madeGrid").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-made]");
+    if (!b) return;
+    const name = b.dataset.made, d = Number(b.dataset.d);
+    await B.updateSettings((S) => { const m = Object.assign({}, S.made); m[name] = num(num(m[name]) + d); S.made = m; });
+  });
+  $("#madeReset").addEventListener("click", (e) =>
+    confirmTwice(e.currentTarget, "한 번 더 누르면 0으로", async () => {
+      await B.updateSettings((S) => { S.made = {}; });
+      toast("개수를 0으로 돌렸어요");
+    })
+  );
+
+  function renderOps() {
+    if (!admin) return;
+    const S = B.data.settings;
+    const d = delayNow();
+    $("#delayNow").innerHTML = d ? `지금 <b class="red">${d}분 늦게</b> 진행 중으로 표시돼요` : "시간표대로 진행 중으로 표시돼요";
+    const nt = S.notice || {};
+    $("#ntNow").innerHTML = nt.on && nt.text ? `띄운 공지: <b>${esc(nt.text)}</b>` : '<span class="muted">띄운 공지 없음</span>';
+    const m = S.made || {};
+    let tot = 0;
+    $("#madeGrid").innerHTML = MENUS.map((name) => {
+      const n = num(m[name]);
+      tot += n;
+      return `<div class="made-row"><span>${esc(name)}</span><button data-made="${esc(name)}" data-d="-1" aria-label="${esc(name)} 한 잔 빼기">−</button><b>${n}</b><button data-made="${esc(name)}" data-d="1" aria-label="${esc(name)} 한 잔 더하기">+</button></div>`;
+    }).join("");
+    $("#madeTotal").textContent = `총 ${tot}잔`;
+  }
+
+  /* ---------- 모든 화면 위쪽: 공지 + 진행 상황 ---------- */
+  function renderLive() {
+    const nt = B.data.settings.notice || {};
+    let html = "";
+    if (nt.on && nt.text) html += `<div class="live-notice"><span class="live-tag">공지</span>${esc(nt.text)}</div>`;
+    if (isToday()) {
+      const n = nowInfo();
+      if (n.kind !== "closed") {
+        const t = nowText(n), d = delayNow();
+        html += `<div class="live-now"><b>${esc(t.big)}</b>${t.sub ? `<span>${esc(t.sub)}</span>` : ""}${d ? `<em>${d}분 늦게 진행 중</em>` : ""}</div>`;
+      }
+    }
+    $("#live").innerHTML = html;
+    $("#live").hidden = !html;
+  }
+
+  /* ---------- 투표 결과 발표 ---------- */
+  let awShown = 0;
+  function awRank() {
+    const v = tally();
+    const vc = (b) => Math.max(0, Number(v[b.id]) || 0);
+    const list = B.data.settings.bartenders.map((b, i) => ({ b, i, n: vc(b) })).sort((x, y) => y.n - x.n || x.i - y.i);
+    list.forEach((x) => (x.rank = 1 + list.filter((y) => y.n > x.n).length));
+    return list;
+  }
+  function renderAward() {
+    const list = awRank();
+    if (!list.length) { $("#awList").innerHTML = '<p class="big-sub">등록된 바텐더가 없어요</p>'; return; }
+    const max = Math.max(1, ...list.map((x) => x.n));
+    awShown = Math.min(awShown, list.length);
+    $("#awList").innerHTML = list.map((x, k) => {
+      const open = k >= list.length - awShown;
+      const img = B.data.assets["bt_" + x.b.id];
+      return `<div class="aw ${open ? "open" : ""} ${x.rank === 1 && open ? "first" : ""}">
+        <span class="aw-rank">${x.rank}위</span>
+        ${open ? `<span class="aw-ph">${img ? `<img src="${esc(img)}" alt="">` : ""}</span><span class="aw-name">${esc(x.b.nickname || "바텐더")}</span>
+          <span class="aw-bar"><i style="width:${Math.round((x.n / max) * 100)}%"></i></span><span class="aw-n">${x.n}표</span>`
+          : `<span class="aw-name aw-q">?</span>`}
+      </div>`;
+    }).join("");
+    $("#awNext").disabled = awShown >= list.length;
+  }
+  $("#btnAward").addEventListener("click", () => { awShown = 0; renderAward(); $("#award").hidden = false; });
+  $("#awNext").addEventListener("click", () => { awShown++; renderAward(); });
+  $("#awAll").addEventListener("click", () => { awShown = 999; renderAward(); });
+  $("#awReset").addEventListener("click", () => { awShown = 0; renderAward(); });
+  $("#awardClose").addEventListener("click", () => ($("#award").hidden = true));
 
   /* ---------- 크게 보기 ---------- */
   function renderBig() {
@@ -1008,7 +1211,7 @@
   /* ---------- 그리기 ---------- */
   const typing = () => {
     const a = document.activeElement;
-    return a && (a.tagName === "INPUT" || a.tagName === "SELECT" || a.tagName === "TEXTAREA") && !a.closest(".modal");
+    return a && (a.tagName === "INPUT" || a.tagName === "SELECT" || a.tagName === "TEXTAREA") && !a.closest(".modal") && !a.closest(".ops");
   };
   // 바뀐 게 없으면 다시 안 그림 (예약이 들어올 때 영상이 다시 로딩되지 않게)
   const memo = {};
@@ -1021,6 +1224,7 @@
   function renderAll(force) {
     if (typing() && !force) { pending = true; return; }
     pending = false;
+    applyShift();
     const S = B.data.settings;
     const btKeys = S.bartenders.map((b) => "bt_" + b.id);
     once("bt", admin + btSort + JSON.stringify(S.bartenders) + JSON.stringify(B.data.votes.map((v) => v.id + v.bt)) + assetSig(btKeys), () => { renderBartenders(); renderFoot(); });
@@ -1034,7 +1238,10 @@
     renderNow();
     renderRounds();
     renderAdminBar();
+    renderOps();
+    renderLive();
     if (!$("#big").hidden) renderBig();
+    if (!$("#award").hidden) renderAward();
   }
   let pending = false;
   document.addEventListener("focusout", () => setTimeout(() => { if (pending && !typing()) renderAll(); }, 300));
@@ -1054,7 +1261,8 @@
     renderTickets();
     if (tickN % 30 === 0) {
       renderNow();
-      if (!typing()) renderRounds();
+      renderLive();
+      if (!typing()) { renderRounds(); renderOps(); }
       if (!$("#big").hidden) renderBig();
     }
   }, 1000);

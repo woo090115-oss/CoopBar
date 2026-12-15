@@ -38,6 +38,7 @@
   </header>
 
   <div class="admin-strip" id="adminStrip">관리자 모드</div>
+  <div class="live" id="live" hidden></div>
 
   <main>
     <!-- 소개 -->
@@ -181,9 +182,34 @@
         <div class="now" id="now"></div>
         <div class="board-tools">
           <button class="btn-blue" id="btnBig">크게 보기</button>
+          <button class="btn-line admin-only" id="btnAward">투표 결과 발표</button>
           <span class="muted small" id="boardNote"></span>
         </div>
         <div class="admin-bar admin-only" id="adminBar"></div>
+        <div class="ops admin-only">
+          <div class="op">
+            <h3>도착 확인</h3>
+            <p class="muted small">팀이 오면 팀코드를 넣고 도착을 눌러요.</p>
+            <div class="op-row"><input type="text" id="ciCode" maxlength="4" inputmode="numeric" pattern="[0-9]*" placeholder="팀코드 4자리" autocomplete="off"><button class="btn-blue" id="ciBtn">도착</button></div>
+          </div>
+          <div class="op">
+            <h3>진행 시간</h3>
+            <p class="small" id="delayNow"></p>
+            <div class="op-row"><button class="btn-line" data-delay="5">+5분 미루기</button><button class="btn-line" data-delay="-5">−5분</button><button class="link" id="delayReset">시간표대로</button></div>
+            <p class="muted small">진행 중인 라운드는 끝나는 시간만, 아직 시작 안 한 라운드는 시작·끝 시간이 함께 밀려요. 예약 오픈 시각도 같이 밀려요.</p>
+          </div>
+          <div class="op">
+            <h3>공지 띄우기</h3>
+            <p class="small" id="ntNow"></p>
+            <div class="op-row"><input type="text" id="ntText" maxlength="80" placeholder="예) 4라운드 5분 늦게 시작해요" autocomplete="off"><button class="btn-blue" id="ntOn">띄우기</button></div>
+            <button class="link" id="ntOff">공지 내리기</button>
+          </div>
+          <div class="op op-made">
+            <h3>만든 음료 <span class="muted small" id="madeTotal"></span></h3>
+            <div class="made" id="madeGrid"></div>
+            <button class="link danger" id="madeReset">개수 초기화</button>
+          </div>
+        </div>
         <div id="rounds"></div>
         <div class="admin-only reset-row">
           <button class="link danger" id="btnReset">예약 기록 전체 지우기</button>
@@ -246,6 +272,21 @@
   <div class="big" id="big" hidden>
     <button class="big-close" id="bigClose" aria-label="닫기">✕</button>
     <div class="big-inner" id="bigInner"></div>
+  </div>
+
+  <!-- 투표 결과 발표 -->
+  <div class="big award" id="award" hidden>
+    <button class="big-close" id="awardClose" aria-label="닫기">✕</button>
+    <div class="big-inner">
+      <div class="big-small" data-cfg="name"></div>
+      <div class="big-title">오늘의 바텐더</div>
+      <div class="aw-list" id="awList"></div>
+      <div class="aw-btns">
+        <button type="button" id="awNext">다음 공개</button>
+        <button type="button" id="awAll">전체 공개</button>
+        <button type="button" id="awReset">처음부터</button>
+      </div>
+    </div>
   </div>
 
   <!-- 투표 창 -->
