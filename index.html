@@ -1,56 +1,305 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>바자르 책방</title>
-<meta name="claude:search" content="학교 협동조합의 중고 책 나눔 바자르 사이트입니다. 온라인 서점처럼 검색창, 분류 메뉴, 책 목록과 필터, 책 상세 화면이 있고, 누구나 전화번호와 책 상태를 적어 책 나눔을 신청할 수 있습니다. 관리자는 신청을 확인하고 책을 등록합니다.">
-<meta name="description" content="선배들이 물려준 책을 찾아보고, 내 책을 나눔 신청하세요.">
-<meta property="og:title" content="바자르 책방">
-<meta property="og:description" content="선배들이 물려준 책을 찾아보고, 내 책을 나눔 신청하세요.">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
-<link rel="stylesheet" href="style.css?v=13">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="DHI모자이크 학술제 · 12월 23일(수) M316 · 두 명이 한 팀으로 퀴즈를 풀고, 짝을 위한 음료를 만들어요. 무료 부스.">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ko_KR">
+  <meta property="og:site_name" content="같이의 가치 in VoT">
+  <meta property="og:title" content="같이의 가치 in VoT">
+  <meta property="og:description" content="12월 23일(수) M316 · 두 명이 한 팀, 짝을 위한 음료를 만들어요 · 무료 부스">
+  <meta property="og:url" content="https://woo090115-oss.github.io/CoopBar/">
+  <meta name="twitter:card" content="summary">
+  <meta name="theme-color" content="#391214">
+  <title>같이의 가치 in VoT</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
 </head>
 <body>
-<div class="strip"><div class="wrap"><b>BAZAR</b><span>대구국제고 학생 협동조합 · 선배들이 물려준 책을 나눠요</span></div></div>
-<header>
- <div class="wrap hd">
-  <a class="logo" href="#home"><span id="logoName">바자르 책방</span></a>
-  <form class="sch" id="schForm" role="search"><input id="q" placeholder="책 이름, 과목으로 찾기" aria-label="책 검색"><button>검색</button></form>
-  <div class="hdr"><a class="btn give" href="#apply">책 나눔 신청</a><a class="btn" href="#wish" style="display:flex;align-items:center">찜 <span id="wishN" style="margin-left:4px;color:var(--blue)">0</span></a><button class="btn" id="adminBtn">관리자</button></div>
- </div>
- <div class="wrap"><nav class="cat" id="catNav"></nav></div>
-</header>
-<div class="adminbar"><div class="wrap"><b>관리자 모드</b><span class="mode" id="modeTag"></span><a class="btn p" href="#admin" style="display:flex;align-items:center">신청·예약 관리 <span id="newN" style="margin-left:6px"></span></a><button class="btn" id="addBook">+ 책 등록</button><button class="btn" id="hpBtn" data-hp="1">가격 숨기기</button><button class="btn" id="clearSample">예시 책 지우기</button></div></div>
+  <header class="top">
+    <a class="logo" href="#intro"><b data-cfg="nameMain"></b><span data-cfg="nameSub"></span></a>
+    <nav class="nav">
+      <a href="#intro" data-tab="intro">소개</a>
+      <a href="#tutorial" data-tab="tutorial">튜토리얼</a>
+      <a href="#recipe" data-tab="recipe">레시피</a>
+      <a href="#reserve" data-tab="reserve">예약</a>
+      <a href="#board" data-tab="board">접수 현황</a>
+      <a href="#qna" data-tab="qna">Q&amp;A</a>
+      <a href="#review" data-tab="review">리뷰</a>
+    </nav>
+    <div class="util">
+      <button class="link" id="btnAdmin">관리자로 들어가기</button>
+    </div>
+  </header>
 
-<main class="wrap" id="app"><p class="small">불러오는 중…</p></main>
+  <div class="admin-strip" id="adminStrip">관리자 모드</div>
 
-<footer><div class="wrap"><b id="footName">바자르 책방</b>대구국제고 학생 협동조합 바자르(BAZAR) 사업 · 학생 중고 물품을 모아 다시 나누는 활동<br><span id="modeFoot" style="opacity:.7"></span></div></footer>
+  <main>
+    <!-- 소개 -->
+    <section id="intro" class="page">
+      <div class="wrap">
+        <p class="eyebrow" id="introEyebrow"></p>
+        <h1 class="headline"><span data-cfg="nameMain"></span><br><span class="light" data-cfg="nameSub"></span></h1>
+        <p class="lead">1년을 마무리하며, 1년을 함께한 친구에게 주는 작은 선물</p>
+        <p class="slogan" data-cfg="slogan"></p>
+      </div>
 
-<dialog id="dlgLogin"><form class="fm" id="loginForm"><h3>관리자로 들어가기</h3>
-<label id="emailRow">관리자 이메일<input type="email" id="email" autocomplete="username"></label>
-<label>비밀번호<input type="password" id="pw" autocomplete="current-password"></label>
-<p class="err" id="pwMsg" style="margin:0"></p>
-<div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" data-close>취소</button><button class="btn p">들어가기</button></div></form></dialog>
+      <div class="wrap">
+        <div class="sec-head">
+          <h2>오늘의 바텐더</h2>
+          <span class="muted">팀마다 바텐더 한 명이 진행과 퀴즈를 맡아요</span>
+        </div>
+        <div class="bt-bar">
+          <div class="seg" id="btSort">
+            <button type="button" data-sort="no" class="on">번호순</button>
+            <button type="button" data-sort="pop">인기순</button>
+          </div>
+          <p class="bt-vote-msg"><b>오늘의 바텐더를 뽑아 주세요!</b> <span class="muted" id="btVoteNote">♥를 누르고 예약 때 만든 팀코드를 넣으면 투표돼요 · 팀코드 하나당 2표 · 이름은 안 받아요</span></p>
+          <button type="button" class="link danger admin-only-inline" id="btVoteReset">투표 초기화</button>
+        </div>
+      </div>
+      <div class="bartenders" id="bartenders"></div>
+      <div class="wrap admin-only">
+        <button class="btn-line" id="btnAddBt">+ 바텐더 추가</button>
+      </div>
 
-<dialog id="dlgBook"><form class="fm" id="bookForm"><h3 id="bookTitle">책 등록</h3>
-<label>책 이름<input id="f_title" required maxlength="60"></label>
-<div class="two"><label>분류<select id="f_cat"></select></label><label id="subRow">하위 탭<select id="f_sub"></select></label></div>
-<label>종류(선택)<input id="f_subj" maxlength="20" placeholder="예: 교과서, 문제집, 소설, 역사, 에세이"></label>
-<label>수량<input id="f_qty" type="number" inputmode="numeric" min="1" max="99" value="1"></label>
-<div class="two"><label>책 상태<select id="f_cond"></select></label><label>필기<select id="f_note"><option>없음</option><option>조금 있음</option><option>많이 있음</option></select></label></div>
-<label>이 책 가격(선택)<input id="f_price" maxlength="20" placeholder="비우면 책 상태별 가격이 적용돼요 (예: 500원, 무료)"></label>
-<label>책 소개(선택)<textarea id="f_intro" rows="6" maxlength="1000" placeholder="어떤 책인지, 누구에게 좋은지, 어디까지 풀었는지 등"></textarea></label>
-<label>표지 사진(선택)<input type="file" id="f_img" accept="image/*"></label>
-<p class="err" id="bookMsg" style="margin:0"></p>
-<div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" data-close>취소</button><button class="btn p" id="bookSave">저장</button></div></form></dialog>
+      <div class="wrap">
+        <div class="sec-head"><h2>어떤 부스인가요</h2></div>
+        <div class="about">
+          <p>두 명이 한 팀으로 들어와요. 협동조합 활동과 사회적기업에 관한 퀴즈를 맞혀서 음료 재료를 얻고, <b>짝을 위한 음료</b>를 직접 만들어요. 다 만들면 음료 이름과 담은 의미를 소개하면서 건네고, 같이 마셔요.</p>
+          <p><b class="blue">무료 부스</b>예요. 자세한 진행 방법은 <a href="#tutorial">튜토리얼</a>에 있어요.</p>
+          <p><a class="btn-blue" href="#qna">질문하러 가기</a></p>
+        </div>
 
-<dialog id="dlgResv"><form class="fm" id="resvForm"><h3 id="rvTitle">예약</h3>
-<label>이름 (실제 이름 그대로)<input id="rvName" maxlength="10" autocomplete="name" placeholder="예: 홍길동"></label>
-<p class="small" style="margin:0">입구에서 이 이름으로 확인해요. 한 사람당 한 세션만 예약할 수 있어요.</p>
-<p class="err" id="rvMsg" style="margin:0"></p>
-<div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" data-close>취소</button><button class="btn p" id="rvBtn">예약하기</button></div></form></dialog>
+        <div class="sec-head">
+          <h2>진행 순서</h2>
+          <span class="muted">한 팀 약 25분 · 단계별 시간은 여유 있게 넉넉히 잡아 둔 시간이에요</span>
+        </div>
+        <div class="steps" id="steps"></div>
+      </div>
 
-<script type="module" src="app.js?v=13"></script>
+      <div class="band">
+        <p class="band-small">두 명이 한 팀 · 무료 · 라운드별 예약</p>
+        <p class="band-big">짝을 위한 한 잔</p>
+        <a class="btn-blue" href="#reserve">예약하러 가기</a>
+      </div>
+      <div class="tri dark" id="moodTri"></div>
+
+      <div class="wrap">
+        <div class="sec-head"><h2>운영 정보</h2></div>
+        <dl class="rows" id="info"></dl>
+
+        <div class="sec-head"><h2>우리는 협동조합이에요</h2></div>
+        <div class="about">
+          <p><b data-cfg="coopName"></b>은 이윤이 아니라 <b>사회적 가치</b>를 만드는 걸 목표로 활동해요. 이번 부스 재료도 되도록 사회적기업 제품으로 고르고 있어요.</p>
+        </div>
+        <dl class="rows">
+          <dt>브릿지</dt><dd>사회적기업 제품을 공동구매해서 학생들에게 판매</dd>
+          <dt>히어스</dt><dd>학생들을 위한 물품 대여</dd>
+          <dt>바자르</dt><dd>학생 중고 물품 수거·판매</dd>
+        </dl>
+      </div>
+    </section>
+
+    <!-- 튜토리얼 -->
+    <section id="tutorial" class="page">
+      <div class="wrap">
+        <h1 class="headline">이렇게 진행돼요.</h1>
+        <p class="lead">두 명이 한 팀. 퀴즈로 재료를 얻고, 짝을 위한 음료를 만들어 이름과 의미를 담아 건네요.</p>
+
+        <div class="sec-head"><h2>영상으로 보기</h2></div>
+        <div class="videos" id="videos"></div>
+        <form class="video-form admin-only" id="videoForm">
+          <input type="text" id="vTitle" placeholder="영상 제목 (예: 진행 방법 한눈에 보기)">
+          <input type="url" id="vUrl" placeholder="유튜브 링크 붙여넣기">
+          <button class="btn-blue" type="submit">영상 추가</button>
+        </form>
+
+        <div class="sec-head"><h2>한눈에 보는 흐름</h2><span class="muted">단계별 시간은 여유 있게 넉넉히 잡아 둔 시간이에요</span></div>
+        <div class="flow" id="flow"></div>
+
+        <div class="sec-head"><h2>단계별 자세히</h2><span class="muted">한 팀 약 25분</span></div>
+        <div class="detail" id="detail"></div>
+
+        <div class="sec-head"><h2>예약하는 법</h2></div>
+        <ol class="howto" id="howto"></ol>
+        <p><a class="btn-blue" href="#reserve">예약 탭으로 가기</a></p>
+      </div>
+    </section>
+
+    <!-- 레시피 -->
+    <section id="recipe" class="page">
+      <div class="wrap">
+        <h1 class="headline">기본 레시피.</h1>
+        <p class="note" data-cfg="recipeNotice"></p>
+        <div class="grid" id="recipes"></div>
+
+        <div class="sec-head"><h2>주재료</h2><span class="muted" data-cfg="syrupNote"></span></div>
+        <div class="chips" id="syrups"></div>
+        <div class="sec-head"><h2>토핑</h2><span class="muted" data-cfg="toppingNote"></span></div>
+        <div class="chips" id="toppings"></div>
+        <div class="sec-head"><h2>주의</h2></div>
+        <ol class="list" id="cautions"></ol>
+      </div>
+    </section>
+
+    <!-- 예약 -->
+    <section id="reserve" class="page">
+      <div class="wrap">
+        <h1 class="headline">예약.</h1>
+        <p class="lead" id="reserveLead"></p>
+        <div class="guide" id="guide">
+          <button type="button" class="guide-toggle" id="guideToggle" aria-expanded="false" aria-controls="guideBody">
+            <span>예약 어떻게 하나요? <b>예약 방법 보기</b></span><i class="chev" aria-hidden="true"></i>
+          </button>
+          <div class="guide-body" id="guideBody" hidden>
+            <ol class="guide-steps" id="guideSteps"></ol>
+            <div class="guide-notes">
+              <p class="name-note"><b>이름을 정확히 입력해 주세요.</b> 이름이 이상하면 관리자가 반려할 수 있어요.</p>
+              <p class="name-note"><b>팀코드(숫자 4자리)는 꼭 기억해 두세요.</b> 부스를 다녀온 뒤 소개 탭에서 바텐더 인기투표를 할 때 팀코드만 넣으면 돼요. 이름은 안 받아요. 팀코드 하나로 2표(두 사람이 한 표씩)를 할 수 있어요.</p>
+              <p class="name-note soft">마감된 라운드도 <b>예약한 팀이 취소하거나 반려되면</b> 자리가 다시 생길 수 있어요. 예약이 열려 있는 동안 가끔 다시 확인해 보세요.</p>
+            </div>
+            <label class="guide-check"><input type="checkbox" id="guideRead"> 위 내용을 다 읽었어요</label>
+            <button type="button" class="btn-blue" id="guideClose" disabled>확인하고 접기</button>
+          </div>
+        </div>
+        <p class="guide-need" id="guideNeed">예약 방법을 읽고 <b>'다 읽었어요'에 체크해야</b> 예약할 수 있어요.</p>
+        <div class="mine" id="mine"></div>
+        <div id="ticketList"></div>
+      </div>
+    </section>
+
+    <!-- 접수 현황 -->
+    <section id="board" class="page">
+      <div class="wrap">
+        <h1 class="headline">접수 현황.</h1>
+        <div class="now" id="now"></div>
+        <div class="board-tools">
+          <button class="btn-blue" id="btnBig">크게 보기</button>
+          <span class="muted small" id="boardNote"></span>
+        </div>
+        <div class="admin-bar admin-only" id="adminBar"></div>
+        <div id="rounds"></div>
+        <div class="admin-only reset-row">
+          <button class="link danger" id="btnReset">예약 기록 전체 지우기</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Q&A -->
+    <section id="qna" class="page">
+      <div class="wrap">
+        <h1 class="headline">Q&amp;A.</h1>
+        <p class="lead">부스에 대해 궁금한 건 누구나 물어볼 수 있어요. 답변은 운영진이 달아요.</p>
+
+        <form class="post-form" id="qnaForm">
+          <label class="fld"><span>분류</span><select id="qCat"></select></label>
+          <label class="fld"><span>질문</span><textarea id="qText" maxlength="200" rows="3" placeholder="궁금한 점을 적어 주세요 (200자까지)"></textarea></label>
+          <label class="fld"><span>이름 (안 써도 돼요)</span><input type="text" id="qName" maxlength="10" autocomplete="off"></label>
+          <p class="err" id="qErr" hidden></p>
+          <button type="submit" class="btn-blue">질문 올리기</button>
+        </form>
+
+        <div class="qcats" id="qnaCats"></div>
+        <div id="qnaList"></div>
+      </div>
+    </section>
+
+    <!-- 리뷰 -->
+    <section id="review" class="page">
+      <div class="wrap">
+        <h1 class="headline">리뷰.</h1>
+        <p class="lead">부스에서 만든 음료 사진과 짧은 후기를 남겨 주세요.</p>
+
+        <form class="post-form" id="rvForm">
+          <label class="rv-pick" id="rvPick">
+            <img id="rvPreview" alt="" hidden>
+            <span id="rvPickTxt">음료 사진 고르기</span>
+            <input type="file" id="rvFile" accept="image/*">
+          </label>
+          <label class="fld"><span>후기</span><textarea id="rvText" maxlength="150" rows="3" placeholder="짧은 후기 (150자까지)"></textarea></label>
+          <label class="fld"><span>이름 (안 써도 돼요)</span><input type="text" id="rvName" maxlength="10" autocomplete="off"></label>
+          <p class="err" id="rvErr" hidden></p>
+          <button type="submit" class="btn-blue" id="rvSubmit">리뷰 올리기</button>
+        </form>
+
+        <div class="reviews" id="rvList"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="foot-text">
+      <p data-cfg="festival"></p>
+      <p data-cfg="coopName"></p>
+      <p id="footInfo"></p>
+    </div>
+    <div class="foot-logo" id="footLogo"></div>
+  </footer>
+
+  <!-- 크게 보기 -->
+  <div class="big" id="big" hidden>
+    <button class="big-close" id="bigClose" aria-label="닫기">✕</button>
+    <div class="big-inner" id="bigInner"></div>
+  </div>
+
+  <!-- 투표 창 -->
+  <div class="modal" id="vote" hidden>
+    <form class="modal-box" id="voteForm">
+      <h2 id="voteTitle">바텐더 투표</h2>
+      <p class="muted small">예약할 때 만든 팀코드만 넣으면 돼요. 이름은 안 받아요. 팀코드 하나로 2표(두 사람이 한 표씩)까지 할 수 있고, 한 번 한 투표는 바꿀 수 없어요.</p>
+      <label class="fld"><span>팀코드 (숫자 4자리)</span><input type="text" id="vCode" maxlength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="off"></label>
+      <p class="err" id="voteErr" hidden></p>
+      <div class="modal-btns">
+        <button type="button" class="link" id="voteCancel">취소</button>
+        <button type="submit" class="btn-blue" id="voteSubmit">투표하기</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- 예약 창 -->
+  <div class="modal" id="ticket" hidden>
+    <form class="modal-box" id="ticketForm">
+      <h2 id="ticketTitle">예약</h2>
+      <p class="muted small" id="ticketSub"></p>
+      <p class="name-note"><b>이름을 정확히 입력해 주세요.</b></p>
+      <div id="ticketFields">
+        <label class="fld"><span>내 이름</span><input type="text" id="tName1" maxlength="10" autocomplete="off" placeholder="예: 홍길동"></label>
+        <label class="fld"><span>짝 이름</span><input type="text" id="tName2" maxlength="10" autocomplete="off" placeholder="예: 김철수"></label>
+        <label class="fld"><span>팀코드 (숫자 4자리 · 직접 정하기)</span><input type="text" id="tCode" maxlength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="예: 0723"></label>
+        <p class="code-note">팀코드는 <b>바텐더 인기투표</b>할 때 써요(팀당 2표). 두 사람 모두 기억해 두세요.</p>
+      </div>
+      <p class="err" id="ticketErr" hidden></p>
+      <div class="ticket-result" id="ticketResult" hidden></div>
+      <div class="modal-btns" id="ticketBtns">
+        <button type="button" class="link" id="ticketCancel">취소</button>
+        <button type="submit" class="btn-blue" id="ticketSubmit">예약하기</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- 관리자 로그인 -->
+  <div class="modal" id="login" hidden>
+    <form class="modal-box" id="loginForm">
+      <h2>관리자 로그인</h2>
+      <input type="password" id="pw" placeholder="비밀번호" autocomplete="off">
+      <p class="err" id="pwErr" hidden>비밀번호가 틀렸어요</p>
+      <div class="modal-btns">
+        <button type="button" class="link" id="loginCancel">취소</button>
+        <button type="submit" class="btn-blue">들어가기</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="config.js"></script>
+  <script src="backend.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
