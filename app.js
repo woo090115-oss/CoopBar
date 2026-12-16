@@ -48,11 +48,12 @@
   $("#footInfo").textContent = [C.date, C.hours, C.room].filter(Boolean).join(" · ");
 
   /* ---------- 탭 ---------- */
-  const TABS = ["intro", "tutorial", "recipe", "reserve", "board", "qna", "review", "ask"];
+  const TABS = ["intro", "tutorial", "recipe", "reserve", "board", "qna", "review", "photo"];
   const askCard = document.getElementById("askCard");
   if (askCard && C.askUrl) { askCard.href = C.askUrl; document.getElementById("faqClaude").hidden = false; }
   function showTab() {
-    const id = (location.hash || "#intro").slice(1);
+    let id = (location.hash || "#intro").slice(1);
+    if (id === "ask") { id = "qna"; setTimeout(() => setFaq(true), 0); } // 옛 '물어보기' 주소는 Q&A의 FAQ로
     const valid = TABS.includes(id) ? id : "intro";
     document.querySelectorAll(".page").forEach((p) => p.classList.toggle("on", p.id === valid));
     document.querySelectorAll("[data-tab]").forEach((a) => a.classList.toggle("on", a.dataset.tab === valid));
@@ -62,6 +63,7 @@
     requestAnimationFrame(() => window.scrollTo(0, 0));
     moveInd();
     replay(document.getElementById(valid));
+    if (valid === "photo" && window.__phRender) window.__phRender();
   }
 
   /* ---------- 움직임: 스크롤하면 내용이 부드럽게 떠오르고, 탭을 바꾸면 다시 차르륵 ---------- */
@@ -950,10 +952,277 @@
   $("#faqCats").addEventListener("click", (e) => { const b = e.target.closest("[data-fcat]"); if (!b) return; fCat = b.dataset.fcat; renderFaq(); });
   $("#faqToQna").addEventListener("click", () => {
     const t = $("#faqQ").value.trim();
-    location.hash = "#qna";
-    setTimeout(() => { if (t) $("#qText").value = t; $("#qText").focus(); }, 200);
+    if (t) $("#qText").value = t;
+    $("#qnaForm").scrollIntoView({ behavior: "smooth", block: "start" });
+    setTimeout(() => $("#qText").focus(), 400);
   });
+  // Q&A 안의 'FAQ 보기' 접기/펼치기
+  function setFaq(open) {
+    $("#faqPanel").hidden = !open;
+    $("#faqToggle").setAttribute("aria-expanded", open ? "true" : "false");
+    $("#faqToggle").classList.toggle("on", open);
+    if (open) renderFaq();
+  }
+  $("#faqToggle").addEventListener("click", () => setFaq($("#faqPanel").hidden));
   renderFaq();
+
+  /* ---------- 사진첩 ----------
+     목록(photos)에는 팀코드를 섞은 값(h)과 공개 여부만 있고, 사진은 photoThumb(작은 것)·photoFull(원본 크기)에 따로 있어
+     공개 사진은 작은 사진만 누구나 보고, 저장(원본)은 팀코드가 맞아야 함. '우리만 보기'는 팀코드가 맞아야 보임.
+     ※ 화면 안에서 막는 방식이라 기술을 아는 사람이 데이터베이스를 직접 뒤지는 것까지 막지는 못함 */
+  // 팀코드를 그대로 저장하지 않으려고 섞은 값 (http에서도 되는 간단한 방식)
+  function codeHash(code) {
+    const str = "VoT-photo:" + code;
+    let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for (let i = 0; i < str.length; i++) {
+      const c = str.charCodeAt(i);
+      h1 = Math.imul(h1 ^ c, 2654435761);
+      h2 = Math.imul(h2 ^ c, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (h2 >>> 0).toString(16).padStart(8, "0") + (h1 >>> 0).toString(16).padStart(8, "0");
+  }
+  const thumbs = {}; // id → 작은 사진 (한 번 받은 건 다시 안 받음)
+  const loading = new Set();
+  async function loadThumb(id) {
+    if (thumbs[id] || loading.has(id)) return;
+    loading.add(id);
+    try { thumbs[id] = (await B.getBlob("photoThumb", id)) || ""; } catch (e) { thumbs[id] = ""; }
+    loading.delete(id);
+    renderPhotos();
+  }
+  // 틀린 팀코드를 계속 넣는 걸 막기: 5번 틀리면 30초 쉬기
+  let phMiss = 0, phLockUntil = 0;
+  function checkCode(code, h) {
+    if (Date.now() < phLockUntil) return { ok: false, msg: `너무 많이 틀렸어요. ${Math.ceil((phLockUntil - Date.now()) / 1000)}초 뒤에 다시 해 주세요` };
+    if (!/^\d{4}$/.test(code)) return { ok: false, msg: "팀코드 숫자 4자리를 넣어 주세요" };
+    if (codeHash(code) !== h) {
+      if (++phMiss >= 5) { phMiss = 0; phLockUntil = Date.now() + 30000; }
+      return { ok: false, msg: "팀코드가 맞지 않아요" };
+    }
+    phMiss = 0;
+    return { ok: true };
+  }
+  let myPhotoCode = ""; // '우리 팀 사진 보기'에 맞게 넣은 팀코드 (새로고침하면 다시 넣기)
+  const photos = () => B.data.photos.slice().sort((a, b) => (a.at || 0) - (b.at || 0));
+  // 관리자 화면에서 팀코드를 보여 주기: 예약 명단의 팀코드와 맞춰 봄
+  function teamOf(h) {
+    for (const cr of C.rounds) for (const x of round(cr.no).slots.concat(round(cr.no).rejected)) if (x && x.code && codeHash(x.code) === h) return `${x.code} · ${cr.no}라운드 ${namesText(x)}`;
+    return "예약 명단에 없는 팀코드";
+  }
+  function phCard(p, opts) {
+    const t = thumbs[p.id];
+    if (t === undefined && (location.hash === "#photo" || opts.mine)) loadThumb(p.id); // 사진첩을 열었을 때만 받기
+    const img = t ? `<img src="${esc(t)}" alt="부스 사진" loading="lazy">` : `<span class="ph-wait">${t === "" ? "사진 없음" : "불러오는 중"}</span>`;
+    let tools = "";
+    if (opts.admin) {
+      tools = `<div class="ph-tools">
+        <span class="ph-who">${esc(teamOf(p.h))}</span>
+        <div class="ph-acts">
+          <button type="button" data-phpub="${esc(p.id)}">${p.pub ? "공개 → 우리만 보기" : "우리만 보기 → 공개"}</button>
+          <button type="button" data-phcode="${esc(p.id)}">팀코드 바꾸기</button>
+          <button type="button" class="danger" data-phdel="${esc(p.id)}">삭제</button>
+        </div></div>`;
+    } else if (opts.mine) {
+      tools = `<div class="ph-tools"><span class="ph-badge">${p.pub ? "공개" : "우리만 보기"}</span><button type="button" class="ph-save" data-phsave="${esc(p.id)}">저장</button></div>`;
+    }
+    return `<figure class="ph-item"><button type="button" class="ph-open" data-phopen="${esc(p.id)}" aria-label="사진 크게 보기">${img}${!p.pub && opts.admin ? '<span class="ph-lock">우리만 보기</span>' : ""}</button>${tools}</figure>`;
+  }
+  function renderPhotos() {
+    const all = photos();
+    const pub = all.filter((p) => p.pub);
+    const show = admin ? all : pub;
+    $("#phCount").textContent = admin ? `전체 ${all.length}장 · 공개 ${pub.length}장` : pub.length ? `${pub.length}장` : "";
+    $(".ph-head h2").textContent = admin ? "올린 사진 전체 (관리자)" : "공개 사진";
+    $("#phAll").innerHTML = show.length ? show.slice().reverse().map((p) => phCard(p, { admin })).join("") : '<p class="muted">아직 올라온 사진이 없어요.</p>';
+    if (myPhotoCode) {
+      const h = codeHash(myPhotoCode);
+      const mine = all.filter((p) => p.h === h);
+      $("#phMine").innerHTML = mine.length ? mine.map((p) => phCard(p, { mine: true })).join("") : '<p class="muted">아직 이 팀코드로 올라온 사진이 없어요. 사진은 부스가 끝난 뒤 올라올 수 있어요.</p>';
+    } else $("#phMine").innerHTML = "";
+  }
+  $("#phMineForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const code = $("#phMineCode").value.trim();
+    $("#phMineErr").hidden = true;
+    if (Date.now() < phLockUntil) { $("#phMineErr").textContent = `너무 많이 틀렸어요. 잠시 뒤에 다시 해 주세요`; $("#phMineErr").hidden = false; return; }
+    if (!/^\d{4}$/.test(code)) { $("#phMineErr").textContent = "팀코드 숫자 4자리를 넣어 주세요"; $("#phMineErr").hidden = false; return; }
+    myPhotoCode = code;
+    renderPhotos();
+  });
+  if (ls.get("gatchi-bar-mycode")) $("#phMineCode").value = ls.get("gatchi-bar-mycode");
+
+  // 원본 저장
+  function dataUrlToBlob(d) {
+    const [head, b64] = d.split(",");
+    const mime = (head.match(/:(.*?);/) || [])[1] || "image/jpeg";
+    const bin = atob(b64), u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return new Blob([u], { type: mime });
+  }
+  async function saveFull(p) {
+    const full = await B.getBlob("photoFull", p.id);
+    if (!full) { toast("원본 사진을 찾지 못했어요"); return null; }
+    const url = URL.createObjectURL(dataUrlToBlob(full));
+    const a = document.createElement("a");
+    const n = photos().findIndex((x) => x.id === p.id) + 1;
+    a.href = url;
+    a.download = `같이의가치_사진_${n}.jpg`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    toast("사진을 저장했어요");
+    return full;
+  }
+  // 크게 보기
+  let phCur = null;
+  async function openPhoto(id, verified) {
+    const p = B.data.photos.find((x) => x.id === id);
+    if (!p) return;
+    phCur = { p, ok: !!verified || admin };
+    $("#phViewImg").src = thumbs[id] || "";
+    $("#phViewTag").textContent = admin ? teamOf(p.h) + (p.pub ? " · 공개" : " · 우리만 보기") : p.pub ? "" : "우리만 보기 사진";
+    $("#phDlForm").hidden = phCur.ok;
+    $("#phDlErr").hidden = true;
+    $("#phDlCode").value = "";
+    $("#phSaveHint").hidden = true;
+    $("#phView").hidden = false;
+    if (phCur.ok) { // 확인된 사람은 원본으로 크게
+      const full = await B.getBlob("photoFull", id);
+      if (full && phCur && phCur.p.id === id) $("#phViewImg").src = full;
+    }
+  }
+  $("#phView").addEventListener("click", (e) => { if (e.target === $("#phView")) $("#phView").hidden = true; });
+  $("#phViewClose").addEventListener("click", () => ($("#phView").hidden = true));
+  $("#phDlForm").addEventListener("submit", (e) => { e.preventDefault(); $("#phDlBtn").click(); });
+  $("#phDlBtn").addEventListener("click", async () => {
+    if (!phCur) return;
+    if (!phCur.ok) {
+      const r = checkCode($("#phDlCode").value.trim(), phCur.p.h);
+      if (!r.ok) { $("#phDlErr").textContent = r.msg; $("#phDlErr").hidden = false; return; }
+      phCur.ok = true;
+      $("#phDlForm").hidden = true;
+    }
+    $("#phDlBtn").disabled = true;
+    try {
+      const full = await saveFull(phCur.p);
+      if (full) { $("#phViewImg").src = full; $("#phSaveHint").hidden = false; }
+    } catch (err) { console.error(err); toast("저장하지 못했어요. 다시 해 주세요"); }
+    $("#phDlBtn").disabled = false;
+  });
+  document.addEventListener("click", async (e) => {
+    const o = e.target.closest("[data-phopen]");
+    if (o) {
+      const inMine = !!o.closest("#phMine");
+      openPhoto(o.dataset.phopen, inMine); // '우리 팀 사진'에서 연 건 팀코드 확인이 끝난 것
+      return;
+    }
+    const sv = e.target.closest("[data-phsave]");
+    if (sv) {
+      const p = B.data.photos.find((x) => x.id === sv.dataset.phsave);
+      if (p) { sv.disabled = true; try { await saveFull(p); } catch (err) { toast("저장하지 못했어요"); } sv.disabled = false; }
+      return;
+    }
+    if (!admin) return;
+    const pb = e.target.closest("[data-phpub]");
+    if (pb) {
+      const p = B.data.photos.find((x) => x.id === pb.dataset.phpub);
+      if (p) { await B.updateItem("photos", p.id, { pub: !p.pub }); toast(p.pub ? "'우리만 보기'로 바꿨어요" : "모두에게 공개로 바꿨어요"); }
+      return;
+    }
+    const pc = e.target.closest("[data-phcode]");
+    if (pc) {
+      const fig = pc.closest(".ph-item");
+      if (fig.querySelector(".ph-recode")) return;
+      const f = document.createElement("form");
+      f.className = "ph-recode op-row";
+      f.innerHTML = `<input type="text" maxlength="4" inputmode="numeric" pattern="[0-9]*" placeholder="새 팀코드" autocomplete="off"><button type="submit" class="btn-blue">바꾸기</button>`;
+      f.addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        const c = f.querySelector("input").value.trim();
+        if (!/^\d{4}$/.test(c)) { toast("팀코드 숫자 4자리를 넣어 주세요"); return; }
+        await B.updateItem("photos", pc.dataset.phcode, { h: codeHash(c) });
+        toast(`팀코드를 ${c}(으)로 바꿨어요`);
+      });
+      fig.appendChild(f);
+      f.querySelector("input").focus();
+      return;
+    }
+    const pd = e.target.closest("[data-phdel]");
+    if (pd) {
+      confirmTwice(pd, "한 번 더 누르면 삭제", async () => {
+        const id = pd.dataset.phdel;
+        await B.deleteItem("photos", id);
+        await B.setBlob("photoThumb", id, null);
+        await B.setBlob("photoFull", id, null);
+        delete thumbs[id];
+        toast("사진을 삭제했어요");
+      });
+    }
+  });
+
+  // 관리자: 올리기
+  let upPub = true;
+  $("#phUpPub").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-pub]");
+    if (!b) return;
+    upPub = b.dataset.pub === "1";
+    $("#phUpPub").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+  });
+  // 원본은 1MB 칸에 들어가게 크기·화질을 줄여 가며 맞춤
+  async function fitFull(file) {
+    for (const [max, q] of [[2000, 0.85], [1800, 0.8], [1600, 0.78], [1400, 0.75], [1200, 0.72]]) {
+      const d = await shrinkQ(file, max, q);
+      if (d.length < 950000) return d;
+    }
+    return shrinkQ(file, 1000, 0.7);
+  }
+  function shrinkQ(file, max, q) {
+    return new Promise((ok, fail) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const s = Math.min(1, max / Math.max(img.width, img.height));
+        const cv = document.createElement("canvas");
+        cv.width = Math.round(img.width * s);
+        cv.height = Math.round(img.height * s);
+        cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+        URL.revokeObjectURL(url);
+        ok(cv.toDataURL("image/jpeg", q));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); fail(new Error("이미지를 열 수 없어요")); };
+      img.src = url;
+    });
+  }
+  $("#phUpFile").addEventListener("change", async (e) => {
+    const files = [...e.target.files];
+    e.target.value = "";
+    const code = $("#phUpCode").value.trim();
+    if (!files.length) return;
+    if (!/^\d{4}$/.test(code)) { toast("먼저 팀코드 4자리를 넣어 주세요"); $("#phUpCode").focus(); return; }
+    const h = codeHash(code);
+    let done = 0, fail = 0;
+    for (const f of files) {
+      $("#phUpMsg").textContent = `${files.length}장 중 ${done + fail + 1}번째 올리는 중…`;
+      try {
+        const id = rid();
+        const full = await fitFull(f);
+        const thumb = await shrinkQ(f, 700, 0.72);
+        const a = await B.setBlob("photoFull", id, full);
+        const b2 = a.ok ? await B.setBlob("photoThumb", id, thumb) : a;
+        if (!b2.ok) throw new Error(b2.msg);
+        await B.setItem("photos", id, { h, pub: upPub, at: Date.now() });
+        thumbs[id] = thumb;
+        done++;
+      } catch (err) { console.error(err); fail++; }
+    }
+    $("#phUpMsg").textContent = `팀코드 ${code} · ${upPub ? "공개" : "우리만 보기"}로 ${done}장 올렸어요${fail ? ` · ${fail}장 실패` : ""}`;
+    toast(fail ? `${fail}장은 올리지 못했어요` : "사진을 올렸어요");
+  });
+  renderPhotos();
+  window.__phRender = renderPhotos;
 
   /* ---------- 운영 도구 (관리자) ---------- */
   // 도착 확인
@@ -1366,6 +1635,7 @@
     renderOps();
     renderLive();
     if (document.activeElement !== $("#faqQ")) renderFaq();
+    once("ph", admin + JSON.stringify(B.data.photos) + (admin ? JSON.stringify(Object.keys(B.data.rounds).map((k) => B.data.rounds[k].slots.map((x) => x && x.code))) : ""), renderPhotos);
     if (!$("#big").hidden) renderBig();
     if (!$("#award").hidden) renderAward();
   }

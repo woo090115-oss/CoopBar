@@ -14,7 +14,7 @@
   <meta name="theme-color" content="#391214">
   <title>같이의 가치 in VoT</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
-  <link rel="stylesheet" href="style.css?v=15">
+  <link rel="stylesheet" href="style.css?v=16">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="icon" href="favicon.ico" sizes="any">
@@ -31,7 +31,7 @@
       <a href="#board" data-tab="board">접수 현황</a>
       <a href="#qna" data-tab="qna">Q&amp;A</a>
       <a href="#review" data-tab="review">리뷰</a>
-      <a href="#ask" data-tab="ask">물어보기</a>
+      <a href="#photo" data-tab="photo">사진첩</a>
     </nav>
     <div class="util">
       <button class="link" id="btnAdmin">관리자로 들어가기</button>
@@ -220,6 +220,20 @@
         <h1 class="headline">Q&amp;A.</h1>
         <p class="lead">부스에 대해 궁금한 건 누구나 물어볼 수 있어요. 답변은 운영진이 달아요.</p>
 
+        <div class="faq-box">
+          <button type="button" class="faq-toggle" id="faqToggle" aria-expanded="false"><b>자주 묻는 질문(FAQ) 보기</b><span class="muted">질문하기 전에 먼저 찾아보세요</span><i aria-hidden="true">+</i></button>
+          <div class="faq-panel" id="faqPanel" hidden>
+            <div class="faq-search"><input type="search" id="faqQ" placeholder="예) 취소, 팀코드, 몇 시" autocomplete="off" enterkeyhint="search" aria-label="질문 검색"></div>
+            <div class="qcats" id="faqCats"></div>
+            <div id="faqList"></div>
+            <div class="faq-none" id="faqNone" hidden>
+              <p>찾는 답이 없어요. 운영진에게 직접 물어봐 주세요.</p>
+              <button type="button" class="btn-blue" id="faqToQna">이 내용으로 질문하기</button>
+            </div>
+            <p class="faq-claude" id="faqClaude" hidden><a id="askCard" target="_blank" rel="noopener">Claude에게 직접 묻기</a> <span class="muted">· iOS 26.2 이상, Claude 로그인 필요</span></p>
+          </div>
+        </div>
+
         <form class="post-form" id="qnaForm">
           <label class="fld"><span>분류</span><select id="qCat"></select></label>
           <label class="fld"><span>질문</span><textarea id="qText" maxlength="200" rows="3" placeholder="궁금한 점을 적어 주세요 (200자까지)"></textarea></label>
@@ -255,19 +269,44 @@
       </div>
     </section>
 
-    <!-- 물어보기: 자주 묻는 질문 검색 (모든 폰에서 동작) -->
-    <section id="ask" class="page">
+    <!-- 사진첩 -->
+    <section id="photo" class="page">
       <div class="wrap">
-        <h1 class="headline">물어보기.</h1>
-        <p class="lead">궁금한 걸 검색해 보세요. 찾는 답이 없으면 바로 질문을 남길 수 있어요.</p>
-        <div class="faq-search"><input type="search" id="faqQ" placeholder="예) 취소, 팀코드, 몇 시" autocomplete="off" enterkeyhint="search" aria-label="질문 검색"></div>
-        <div class="qcats" id="faqCats"></div>
-        <div id="faqList"></div>
-        <div class="faq-none" id="faqNone" hidden>
-          <p>찾는 답이 없어요. 운영진에게 직접 물어봐 주세요.</p>
-          <button type="button" class="btn-blue" id="faqToQna">Q&amp;A에 질문 남기기</button>
+        <h1 class="headline">사진첩.</h1>
+        <p class="lead">부스에서 바텐더와 찍은 사진이 올라와요. 사진을 저장하려면 예약 때 만든 팀코드가 필요해요.</p>
+
+        <div class="ph-mine">
+          <h2>우리 팀 사진 보기</h2>
+          <p class="muted small">팀코드를 넣으면 우리 팀 사진이 모두 보여요. '우리만 보기'로 올린 사진도 여기서 볼 수 있고, 바로 저장할 수 있어요.</p>
+          <form class="op-row" id="phMineForm">
+            <input type="text" id="phMineCode" maxlength="4" inputmode="numeric" pattern="[0-9]*" placeholder="팀코드 4자리" autocomplete="off">
+            <button type="submit" class="btn-blue">보기</button>
+          </form>
+          <p class="err" id="phMineErr" hidden></p>
+          <div class="ph-grid" id="phMine"></div>
         </div>
-        <p class="faq-claude" id="faqClaude" hidden><a id="askCard" target="_blank" rel="noopener">Claude에게 직접 묻기</a> <span class="muted">· iOS 26.2 이상, Claude 로그인 필요</span></p>
+
+        <div class="ph-admin admin-only">
+          <h2>사진 올리기 (관리자)</h2>
+          <div class="ph-up">
+            <label class="fld"><span>팀코드</span><input type="text" id="phUpCode" maxlength="4" inputmode="numeric" pattern="[0-9]*" placeholder="4자리" autocomplete="off"></label>
+            <div class="fld"><span>공개 범위 (팀이 정한 대로)</span>
+              <div class="seg" id="phUpPub">
+                <button type="button" data-pub="1" class="on">모두에게 공개</button>
+                <button type="button" data-pub="0">우리만 보기</button>
+              </div>
+            </div>
+            <label class="btn-line ph-file">사진 고르기 (여러 장 가능)<input type="file" id="phUpFile" accept="image/*" multiple></label>
+            <p class="small" id="phUpMsg"></p>
+          </div>
+        </div>
+
+        <div class="sec-head ph-head">
+          <h2>공개 사진</h2>
+          <span class="muted" id="phCount"></span>
+        </div>
+        <div class="ph-grid" id="phAll"></div>
+        <p class="muted small ph-note">'우리만 보기' 사진은 여기 안 나오고, 위에서 팀코드를 넣은 사람에게만 보여요. 사진은 각 팀이 고른 공개 범위대로 올라가요.</p>
       </div>
     </section>
   </main>
@@ -316,6 +355,23 @@
     </form>
   </div>
 
+  <!-- 사진 크게 보기 / 저장 -->
+  <div class="modal ph-view" id="phView" hidden>
+    <div class="modal-box">
+      <div class="ph-view-img"><img id="phViewImg" alt="부스 사진"></div>
+      <p class="muted small" id="phViewTag"></p>
+      <form id="phDlForm" class="ph-dl">
+        <label class="fld"><span>저장하려면 이 사진의 팀코드를 넣어 주세요</span><input type="text" id="phDlCode" maxlength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="팀코드 4자리"></label>
+        <p class="err" id="phDlErr" hidden></p>
+      </form>
+      <p class="muted small" id="phSaveHint" hidden>아이폰은 '파일' 앱의 다운로드 폴더에 저장돼요. 사진 앱에 넣으려면 위 사진을 길게 눌러 '사진 앱에 저장'을 눌러도 돼요.</p>
+      <div class="modal-btns">
+        <button type="button" class="link" id="phViewClose">닫기</button>
+        <button type="button" class="btn-blue" id="phDlBtn">저장하기</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 예약 창 -->
   <div class="modal" id="ticket" hidden>
     <form class="modal-box" id="ticketForm">
@@ -352,8 +408,8 @@
 
   <div class="toast" id="toast" hidden></div>
 
-  <script src="config.js?v=15"></script>
-  <script src="backend.js?v=15"></script>
-  <script src="app.js?v=15"></script>
+  <script src="config.js?v=16"></script>
+  <script src="backend.js?v=16"></script>
+  <script src="app.js?v=16"></script>
 </body>
 </html>

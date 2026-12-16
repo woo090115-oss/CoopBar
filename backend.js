@@ -9,6 +9,8 @@
     qna/{id}       : { cat, q, a, name, pinned, order, at }
     reviews/{id}   : { img(사진 dataURL), text, name, pinned, order, at }
     votes/{예약id_0 또는 _1} : { bt(바텐더id), round, at, dev }  ← 팀코드 하나당 2표 (이름은 안 받음)
+    photos/{id}     : { h(팀코드를 섞은 값), pub(공개 여부), at }   ← 사진첩 목록
+    photoThumb/{id} : { d: 작은 사진 }   photoFull/{id} : { d: 원본 크기 사진 }  ← 필요할 때만 하나씩 받음
 */
 const Backend = (() => {
   const C = CONFIG;
@@ -16,8 +18,8 @@ const Backend = (() => {
   const LKEY = "gatchi-bar-v2";
   const AKEY = (k) => "gatchi-bar-asset-" + k;
   const listeners = new Set();
-  const data = { rounds: {}, settings: { bartenders: [], videos: [] }, assets: {}, qna: [], reviews: [], votes: [] };
-  const COLS = ["qna", "reviews", "votes"];
+  const data = { rounds: {}, settings: { bartenders: [], videos: [] }, assets: {}, qna: [], reviews: [], votes: [], photos: [] };
+  const COLS = ["qna", "reviews", "votes", "photos"]; // photos: 사진첩 목록(작은 정보만, 사진 자체는 photoThumb·photoFull에 따로)
   const rid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
   let mode = "local";
   let fb = null; // { db, fs }
@@ -70,7 +72,7 @@ const Backend = (() => {
     } catch (e) {}
   }
   function localSave() {
-    return ls.set(LKEY, JSON.stringify({ rounds: data.rounds, settings: data.settings, qna: data.qna, reviews: data.reviews, votes: data.votes }));
+    return ls.set(LKEY, JSON.stringify({ rounds: data.rounds, settings: data.settings, qna: data.qna, reviews: data.reviews, votes: data.votes, photos: data.photos }));
   }
 
   /* ---------- Firebase ---------- */
@@ -270,6 +272,28 @@ const Backend = (() => {
       if (!localSave()) { localLoad(); return { ok: false, msg: "저장 공간이 부족해요" }; }
       emit();
       return { ok: true };
+    },
+    // 사진 파일처럼 큰 데이터: 목록으로 늘 받지 않고 필요할 때 하나씩 (col = "photoThumb" | "photoFull")
+    async getBlob(col, id) {
+      if (mode === "firebase") {
+        const { db, fs } = fb;
+        const d = await fs.getDoc(fs.doc(db, col, id));
+        return d.exists() ? d.data().d || null : null;
+      }
+      try { return localStorage.getItem(`gatchi-bar-${col}-${id}`); } catch (e) { return null; }
+    },
+    async setBlob(col, id, d) {
+      if (mode === "firebase") {
+        const { db, fs } = fb;
+        if (d) await fs.setDoc(fs.doc(db, col, id), { d });
+        else await fs.deleteDoc(fs.doc(db, col, id));
+        return { ok: true };
+      }
+      try {
+        if (d) localStorage.setItem(`gatchi-bar-${col}-${id}`, d);
+        else localStorage.removeItem(`gatchi-bar-${col}-${id}`);
+        return { ok: true };
+      } catch (e) { return { ok: false, msg: "저장 공간이 부족해요 (테스트 모드)" }; }
     },
     async deleteItem(col, id) {
       if (mode === "firebase") {

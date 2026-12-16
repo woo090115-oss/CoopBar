@@ -577,3 +577,46 @@ body.admin .board-tools .admin-only { display: inline-block; }
 .bt-vtools button { min-width: 44px; min-height: 36px; border: 1px solid var(--line); background: #fff; font: inherit; cursor: pointer; }
 .bt-vtools button:disabled { opacity: .35; cursor: default; }
 .bt-vtools button:active:not(:disabled) { background: var(--blue); color: #fff; }
+
+/* ---------- v16: Q&A 안 FAQ ---------- */
+.faq-box { margin: 24px 0 8px; border: 1px solid var(--ink); }
+.faq-toggle { width: 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; text-align: left; background: #fff; border: 0; padding: 16px 48px 16px 18px; font: inherit; font-size: 16px; cursor: pointer; position: relative; min-height: 56px; color: inherit; }
+.faq-toggle .muted { font-size: 14px; }
+.faq-toggle i { position: absolute; right: 18px; top: 50%; transform: translateY(-50%); font-style: normal; font-size: 24px; font-weight: 300; color: var(--blue); transition: transform .3s; }
+.faq-toggle.on i { transform: translateY(-50%) rotate(45deg); }
+.faq-toggle.on { background: #f8f0f0; }
+.faq-panel { padding: 0 18px 18px; }
+.faq-panel[hidden] { display: none; }
+.faq-panel .faq-search { margin-top: 16px; }
+
+/* ---------- v16: 사진첩 ---------- */
+.ph-mine, .ph-admin { border: 1px solid var(--soft); padding: 18px; margin: 24px 0; }
+.ph-mine h2, .ph-admin h2 { margin: 0 0 6px; font-size: 18px; }
+.ph-mine .op-row input { flex: 1 1 140px; min-height: 44px; border: 1px solid var(--line); padding: 0 12px; font: inherit; font-size: 16px; }
+.ph-mine .op-row .btn-blue { min-height: 44px; }
+body.admin .ph-admin { border-color: var(--blue); }
+.ph-up { display: grid; gap: 12px; }
+.ph-file { position: relative; display: inline-block; text-align: center; cursor: pointer; margin-top: 0; }
+.ph-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.ph-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(46%, 220px), 1fr)); gap: 8px; margin-top: 12px; }
+.ph-grid > p { grid-column: 1 / -1; }
+.ph-item { margin: 0; }
+.ph-open { display: block; width: 100%; aspect-ratio: 4 / 3; padding: 0; border: 0; background: #eee; cursor: zoom-in; position: relative; overflow: hidden; }
+.ph-open img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ph-wait { display: grid; place-items: center; height: 100%; color: #999; font-size: 13px; }
+.ph-lock { position: absolute; left: 6px; top: 6px; background: var(--blue); color: #fff; font-size: 12px; padding: 2px 6px; }
+.ph-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 0; font-size: 13px; }
+.ph-who { color: #555; }
+.ph-acts { display: flex; flex-wrap: wrap; gap: 4px; }
+.ph-acts button, .ph-save { border: 1px solid var(--line); background: #fff; font: inherit; font-size: 13px; padding: 6px 10px; min-height: 36px; cursor: pointer; color: inherit; }
+.ph-acts .danger { color: var(--red); }
+.ph-save { border-color: var(--blue); color: var(--blue); font-weight: 600; }
+.ph-badge { font-size: 12px; border: 1px solid #d9bfc1; color: var(--blue); padding: 1px 6px; }
+.ph-recode { margin-top: 6px; }
+.ph-recode input { flex: 1 1 80px; min-height: 40px; border: 1px solid var(--line); padding: 0 10px; font: inherit; font-size: 16px; }
+.ph-head { margin-top: 40px; }
+.ph-note { margin-top: 16px; }
+.ph-view .modal-box { max-width: 720px; width: calc(100% - 24px); padding: 16px; }
+.ph-view-img { background: #111; margin-bottom: 10px; }
+.ph-view-img img { display: block; width: 100%; max-height: 62vh; object-fit: contain; }
+.ph-dl[hidden], .ph-view [hidden] { display: none; }
