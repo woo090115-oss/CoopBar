@@ -526,7 +526,7 @@
   $("#reserveLead").innerHTML = `${esc(C.date)} 당일, 라운드마다 시작 ${C.ticketOpenBefore}분 전에 예약이 열려요. 먼저 누른 순서대로 라운드당 ${C.teamsPerRound}팀까지 확정돼요.`;
   $("#guideSteps").innerHTML = [
     `<b>${esc(C.date)} 당일</b>에만 예약할 수 있어요. 라운드마다 <b>시작 ${C.ticketOpenBefore}분 전</b>에 예약 버튼이 열리고, ${C.ticketCloseAfter ? `시작 ${C.ticketCloseAfter}분 뒤에` : "라운드가 시작하면"} 닫혀요.`,
-    `원하는 라운드의 <b>예약하기</b>를 누르고 <b>내 이름, 짝 이름, 팀코드(숫자 4자리)</b>를 적어요. 팀코드는 직접 정하고, 다른 팀이 쓰는 숫자는 쓸 수 없어요.`,
+    `원하는 라운드의 <b>예약하기</b>를 누르고 <b>내 이름, 짝 이름, 팀코드(숫자 4자리)</b>를 적어요. 팀코드는 직접 정하고, 다른 팀이 쓰는 숫자는 쓸 수 없어요. 팀코드는 <b>오늘의 바텐더 투표</b>와 <b>사진첩</b>(우리 팀 사진 보기·저장)에서 쓰니 두 사람 모두 기억해 두세요.`,
     `<b>먼저 누른 순서대로</b> 라운드당 ${C.teamsPerRound}팀까지 확정돼요. 2인 1팀이고, 한 폰으로는 한 팀만 예약할 수 있어요.`,
     `예약이 되면 이 탭 위쪽 <b>내 예약</b> 카드에 라운드, 팀 번호, 팀코드가 나와요. 못 가게 되면 라운드 시작 전까지 <b>예약 취소하기</b>를 눌러 주세요.`,
     `라운드 시작 시간에 맞춰 <b>${esc(C.room)}</b>으로 와 주세요. 참가비는 없어요.`,
@@ -591,7 +591,7 @@
         <span class="tag">내 예약 · ${esc(a.s.status || "확정")}</span>
         <b>${a.cr.no}라운드 ${a.i + 1}번 팀</b>
         <span>${esc(namesText(a.s))}</span>
-        ${a.s.code ? `<span>팀코드 <b class="code-inline">${esc(a.s.code)}</b></span>` : ""}
+        ${a.s.code ? `<span>팀코드 <b class="code-inline">${esc(a.s.code)}</b> <small class="muted">· 투표·사진첩에서 써요</small></span>` : ""}
         <span class="muted">${a.cr.start} 시작 · ${esc(C.room)}</span>
         ${canCancel(a) ? `<button type="button" class="mine-cancel" data-mycancel="${a.cr.no}" data-sid="${esc(a.s.id)}">예약 취소하기</button>` : ""}
       </div>`;
@@ -710,7 +710,7 @@
     $("#ticketSubmit").hidden = true;
     $("#ticketCancel").textContent = "닫기";
     $("#ticketResult").hidden = false;
-    $("#ticketResult").innerHTML = `<b>예약 확정!</b><span>${cr.no}라운드 ${res.idx + 1}번 팀</span><span>${esc(a)} · ${esc(b)}</span><span class="code-big">팀코드 <b>${esc(code)}</b></span><span class="muted">${cr.start}에 시작해요 · ${esc(C.room)} · 팀코드는 투표할 때 써요</span>`;
+    $("#ticketResult").innerHTML = `<b>예약 확정!</b><span>${cr.no}라운드 ${res.idx + 1}번 팀</span><span>${esc(a)} · ${esc(b)}</span><span class="code-big">팀코드 <b>${esc(code)}</b></span><span class="muted">${cr.start}에 시작해요 · ${esc(C.room)} · 팀코드는 오늘의 바텐더 투표와 사진첩에서 써요</span>`;
   });
 
   /* ---------- 접수 현황 ---------- */
@@ -889,7 +889,7 @@
         if (r.slots[i]) return { ok: false, msg: "그 사이에 다른 예약이 들어왔어요" };
         r.slots[i] = { id: rid(), names, code: wcode, status: "도착", at: Date.now(), by: "admin" }; // 현장 팀은 이미 와 있으니 바로 도착
       });
-      toast(res.ok === false ? res.msg : `현장 접수를 추가했어요 · 팀코드 ${wcode}를 알려 주세요`);
+      toast(res.ok === false ? res.msg : `현장 접수를 추가했어요 · 팀코드 ${wcode}를 알려 주세요 (투표·사진첩에서 써요)`);
     }
   });
   $("#rounds").addEventListener("keydown", (e) => {
@@ -1011,15 +1011,27 @@
     for (const cr of C.rounds) for (const x of round(cr.no).slots.concat(round(cr.no).rejected)) if (x && x.code && codeHash(x.code) === h) return `${x.code} · ${cr.no}라운드 ${namesText(x)}`;
     return "예약 명단에 없는 팀코드";
   }
-  function phCard(p, opts) {
+  function phImg(p, opts) {
     const t = thumbs[p.id];
     if (t === undefined && (location.hash === "#photo" || opts.mine)) loadThumb(p.id); // 사진첩을 열었을 때만 받기
-    const img = t ? `<img src="${esc(t)}" alt="부스 사진" loading="lazy">` : `<span class="ph-wait">${t === "" ? "사진 없음" : "불러오는 중"}</span>`;
+    return t ? `<img src="${esc(t)}" alt="${esc(p.cap || "부스 사진")}" loading="lazy">` : `<span class="ph-wait">${t === "" ? "사진 없음" : "불러오는 중"}</span>`;
+  }
+  // 앨범용 폴라로이드 카드
+  function polCard(p, k, big) {
+    return `<figure class="pol${big ? " pol-cover" : ""}" style="--tilt:${big ? -1.2 : [-2.2, 1.6, -1, 2.4, -1.8, 1.1][k % 6]}deg">
+      <button type="button" class="pol-img" data-phopen="${esc(p.id)}" aria-label="사진 크게 보기">${phImg(p, {})}</button>
+      <figcaption>${esc(p.cap || "")}</figcaption>
+    </figure>`;
+  }
+  // 우리 팀 사진 / 관리자 목록용 카드
+  function phCard(p, opts) {
     let tools = "";
     if (opts.admin) {
       tools = `<div class="ph-tools">
         <span class="ph-who">${esc(teamOf(p.h))}</span>
+        <input class="ph-cap" type="text" maxlength="30" placeholder="앨범 메모 (예: 3라운드 딸기청 라떼 팀)" value="${esc(p.cap || "")}" data-phcap="${esc(p.id)}">
         <div class="ph-acts">
+          ${p.pub ? `<button type="button" data-phcover="${esc(p.id)}">${p.cover ? "표지 해제" : "표지로"}</button>` : ""}
           <button type="button" data-phpub="${esc(p.id)}">${p.pub ? "공개 → 우리만 보기" : "우리만 보기 → 공개"}</button>
           <button type="button" data-phcode="${esc(p.id)}">팀코드 바꾸기</button>
           <button type="button" class="danger" data-phdel="${esc(p.id)}">삭제</button>
@@ -1027,19 +1039,26 @@
     } else if (opts.mine) {
       tools = `<div class="ph-tools"><span class="ph-badge">${p.pub ? "공개" : "우리만 보기"}</span><button type="button" class="ph-save" data-phsave="${esc(p.id)}">저장</button></div>`;
     }
-    return `<figure class="ph-item"><button type="button" class="ph-open" data-phopen="${esc(p.id)}" aria-label="사진 크게 보기">${img}${!p.pub && opts.admin ? '<span class="ph-lock">우리만 보기</span>' : ""}</button>${tools}</figure>`;
+    const badge = !p.pub && opts.admin ? '<span class="ph-lock">우리만 보기</span>' : p.cover && opts.admin ? '<span class="ph-lock">표지</span>' : "";
+    return `<figure class="ph-item"><button type="button" class="ph-open" data-phopen="${esc(p.id)}" data-mine="${opts.mine ? 1 : ""}" aria-label="사진 크게 보기">${phImg(p, opts)}${badge}</button>${tools}</figure>`;
   }
   function renderPhotos() {
     const all = photos();
     const pub = all.filter((p) => p.pub);
-    const show = admin ? all : pub;
-    $("#phCount").textContent = admin ? `전체 ${all.length}장 · 공개 ${pub.length}장` : pub.length ? `${pub.length}장` : "";
-    $(".ph-head h2").textContent = admin ? "올린 사진 전체 (관리자)" : "공개 사진";
-    $("#phAll").innerHTML = show.length ? show.slice().reverse().map((p) => phCard(p, { admin })).join("") : '<p class="muted">아직 올라온 사진이 없어요.</p>';
+    const cover = pub.find((p) => p.cover) || null;
+    const rest = pub.filter((p) => p !== cover);
+    $("#phCount").textContent = pub.length ? `· 사진 ${pub.length}장` : "";
+    $("#phCover").innerHTML = cover ? polCard(cover, 0, true) : "";
+    $("#phAll").innerHTML = rest.length ? rest.map((p, k) => polCard(p, k)).join("")
+      : cover ? "" : '<p class="album-empty">아직 앨범에 사진이 없어요.<br>운영진이 사진을 올리면 하나씩 채워져요.</p>';
+    if (admin) {
+      $("#phMngCount").textContent = `전체 ${all.length}장 · 공개 ${pub.length}장`;
+      $("#phManage").innerHTML = all.length ? all.slice().reverse().map((p) => phCard(p, { admin: true })).join("") : '<p class="muted">아직 올린 사진이 없어요.</p>';
+    }
     if (myPhotoCode) {
       const h = codeHash(myPhotoCode);
       const mine = all.filter((p) => p.h === h);
-      $("#phMine").innerHTML = mine.length ? mine.map((p) => phCard(p, { mine: true })).join("") : '<p class="muted">아직 이 팀코드로 올라온 사진이 없어요. 사진은 부스가 끝난 뒤 올라올 수 있어요.</p>';
+      $("#phMine").innerHTML = mine.length ? mine.map((p) => phCard(p, { mine: true })).join("") : '<p class="muted">아직 이 팀코드로 올라온 사진이 없어요. 운영진이 사진을 정리해서 올리면 여기에 보여요.</p>';
     } else $("#phMine").innerHTML = "";
   }
   $("#phMineForm").addEventListener("submit", (e) => {
@@ -1083,7 +1102,7 @@
     if (!p) return;
     phCur = { p, ok: !!verified || admin };
     $("#phViewImg").src = thumbs[id] || "";
-    $("#phViewTag").textContent = admin ? teamOf(p.h) + (p.pub ? " · 공개" : " · 우리만 보기") : p.pub ? "" : "우리만 보기 사진";
+    $("#phViewTag").textContent = [p.cap, admin ? teamOf(p.h) + (p.pub ? " · 공개" : " · 우리만 보기") : p.pub ? "" : "우리만 보기 사진"].filter(Boolean).join(" · ");
     $("#phDlForm").hidden = phCur.ok;
     $("#phDlErr").hidden = true;
     $("#phDlCode").value = "";
@@ -1115,7 +1134,7 @@
   document.addEventListener("click", async (e) => {
     const o = e.target.closest("[data-phopen]");
     if (o) {
-      const inMine = !!o.closest("#phMine");
+      const inMine = !!o.dataset.mine;
       openPhoto(o.dataset.phopen, inMine); // '우리 팀 사진'에서 연 건 팀코드 확인이 끝난 것
       return;
     }
@@ -1126,10 +1145,18 @@
       return;
     }
     if (!admin) return;
+    const cv = e.target.closest("[data-phcover]");
+    if (cv) {
+      const id = cv.dataset.phcover, on = !(B.data.photos.find((x) => x.id === id) || {}).cover;
+      for (const x of B.data.photos.filter((x) => x.cover && x.id !== id)) await B.updateItem("photos", x.id, { cover: false });
+      await B.updateItem("photos", id, { cover: on });
+      toast(on ? "앨범 표지로 걸었어요" : "표지에서 내렸어요");
+      return;
+    }
     const pb = e.target.closest("[data-phpub]");
     if (pb) {
       const p = B.data.photos.find((x) => x.id === pb.dataset.phpub);
-      if (p) { await B.updateItem("photos", p.id, { pub: !p.pub }); toast(p.pub ? "'우리만 보기'로 바꿨어요" : "모두에게 공개로 바꿨어요"); }
+      if (p) { await B.updateItem("photos", p.id, { pub: !p.pub, cover: false }); toast(p.pub ? "'우리만 보기'로 바꿨어요" : "모두에게 공개로 바꿨어요"); }
       return;
     }
     const pc = e.target.closest("[data-phcode]");
@@ -1162,6 +1189,15 @@
       });
     }
   });
+
+  // 관리자: 앨범 메모 저장 (입력칸에서 나오거나 엔터를 치면)
+  document.addEventListener("change", async (e) => {
+    const c = e.target.closest && e.target.closest("[data-phcap]");
+    if (!c || !admin) return;
+    await B.updateItem("photos", c.dataset.phcap, { cap: c.value.trim().slice(0, 30) });
+    toast("메모를 저장했어요");
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.dataset && e.target.dataset.phcap) e.target.blur(); });
 
   // 관리자: 올리기
   let upPub = true;
@@ -1220,6 +1256,7 @@
     }
     $("#phUpMsg").textContent = `팀코드 ${code} · ${upPub ? "공개" : "우리만 보기"}로 ${done}장 올렸어요${fail ? ` · ${fail}장 실패` : ""}`;
     toast(fail ? `${fail}장은 올리지 못했어요` : "사진을 올렸어요");
+    renderPhotos();
   });
   renderPhotos();
   window.__phRender = renderPhotos;
@@ -1605,7 +1642,7 @@
   /* ---------- 그리기 ---------- */
   const typing = () => {
     const a = document.activeElement;
-    return a && (a.tagName === "INPUT" || a.tagName === "SELECT" || a.tagName === "TEXTAREA") && !a.closest(".modal") && !a.closest(".ops");
+    return a && (a.tagName === "INPUT" || a.tagName === "SELECT" || a.tagName === "TEXTAREA") && !a.closest(".modal") && !a.closest(".ops") && !a.closest(".ph-admin") && !a.closest(".ph-mine");
   };
   // 바뀐 게 없으면 다시 안 그림 (예약이 들어올 때 영상이 다시 로딩되지 않게)
   const memo = {};

@@ -14,7 +14,8 @@
   <meta name="theme-color" content="#391214">
   <title>같이의 가치 in VoT</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
-  <link rel="stylesheet" href="style.css?v=16">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap">
+  <link rel="stylesheet" href="style.css?v=18">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="icon" href="favicon.ico" sizes="any">
@@ -159,7 +160,7 @@
             <ol class="guide-steps" id="guideSteps"></ol>
             <div class="guide-notes">
               <p class="name-note"><b>이름을 정확히 입력해 주세요.</b> 이름이 이상하면 관리자가 반려할 수 있어요.</p>
-              <p class="name-note"><b>팀코드(숫자 4자리)는 꼭 기억해 두세요.</b> 부스를 다녀온 뒤 소개 탭에서 바텐더 인기투표를 할 때 팀코드만 넣으면 돼요. 이름은 안 받아요. 팀코드 하나로 2표(두 사람이 한 표씩)를 할 수 있어요.</p>
+              <p class="name-note"><b>팀코드(숫자 4자리)는 두 사람 모두 꼭 기억해 두세요.</b> 이렇게 두 군데에서 써요.<br>① <b>오늘의 바텐더 투표</b> (소개 탭): 팀코드만 넣으면 돼요. 이름은 안 받고, 팀코드 하나로 2표(두 사람이 한 표씩)예요.<br>② <b>사진첩</b>: 부스에서 찍은 우리 팀 사진을 보고 저장할 때 팀코드를 넣어요.</p>
               <p class="name-note soft">마감된 라운드도 <b>예약한 팀이 취소하거나 반려되면</b> 자리가 다시 생길 수 있어요. 예약이 열려 있는 동안 가끔 다시 확인해 보세요.</p>
             </div>
             <label class="guide-check"><input type="checkbox" id="guideRead"> 위 내용을 다 읽었어요</label>
@@ -274,7 +275,23 @@
       <div class="wrap">
         <h1 class="headline">사진첩.</h1>
         <p class="lead">부스에서 바텐더와 찍은 사진이 올라와요. 사진을 저장하려면 예약 때 만든 팀코드가 필요해요.</p>
+      </div>
 
+      <!-- 공개 앨범 -->
+      <div class="album">
+        <div class="album-in">
+          <div class="album-head">
+            <p class="album-kicker">같이의 가치 in VoT</p>
+            <h2 class="album-title">우리들의 앨범</h2>
+            <p class="album-date">2026. 12. 23 · M316 <span id="phCount"></span></p>
+          </div>
+          <div id="phCover"></div>
+          <div class="album-grid" id="phAll"></div>
+          <p class="album-note">사진을 누르면 크게 보여요. 저장은 그 사진의 팀코드를 넣으면 돼요. '우리만 보기'로 올린 사진은 여기 안 나오고, 아래 '우리 팀 사진 보기'에서만 보여요.</p>
+        </div>
+      </div>
+
+      <div class="wrap">
         <div class="ph-mine">
           <h2>우리 팀 사진 보기</h2>
           <p class="muted small">팀코드를 넣으면 우리 팀 사진이 모두 보여요. '우리만 보기'로 올린 사진도 여기서 볼 수 있고, 바로 저장할 수 있어요.</p>
@@ -301,12 +318,11 @@
           </div>
         </div>
 
-        <div class="sec-head ph-head">
-          <h2>공개 사진</h2>
-          <span class="muted" id="phCount"></span>
+        <div class="ph-mng admin-only">
+          <h3 class="ph-mng-title">올린 사진 전체 (관리자) <span class="muted small" id="phMngCount"></span></h3>
+          <p class="muted small">사진마다 앨범에 붙을 한 줄 메모를 쓸 수 있고, '표지로'를 누르면 앨범 맨 위에 크게 걸려요.</p>
+          <div class="ph-grid" id="phManage"></div>
         </div>
-        <div class="ph-grid" id="phAll"></div>
-        <p class="muted small ph-note">'우리만 보기' 사진은 여기 안 나오고, 위에서 팀코드를 넣은 사람에게만 보여요. 사진은 각 팀이 고른 공개 범위대로 올라가요.</p>
       </div>
     </section>
   </main>
@@ -382,7 +398,7 @@
         <label class="fld"><span>내 이름</span><input type="text" id="tName1" maxlength="10" autocomplete="off" placeholder="예: 홍길동"></label>
         <label class="fld"><span>짝 이름</span><input type="text" id="tName2" maxlength="10" autocomplete="off" placeholder="예: 김철수"></label>
         <label class="fld"><span>팀코드 (숫자 4자리 · 직접 정하기)</span><input type="text" id="tCode" maxlength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="예: 0723"></label>
-        <p class="code-note">팀코드는 <b>바텐더 인기투표</b>할 때 써요(팀당 2표). 두 사람 모두 기억해 두세요.</p>
+        <p class="code-note">팀코드는 <b>오늘의 바텐더 투표</b>(팀당 2표)와 <b>사진첩</b>(우리 팀 사진 보기·저장)에서 써요. 두 사람 모두 기억해 두세요.</p>
       </div>
       <p class="err" id="ticketErr" hidden></p>
       <div class="ticket-result" id="ticketResult" hidden></div>
@@ -408,8 +424,8 @@
 
   <div class="toast" id="toast" hidden></div>
 
-  <script src="config.js?v=16"></script>
-  <script src="backend.js?v=16"></script>
-  <script src="app.js?v=16"></script>
+  <script src="config.js?v=18"></script>
+  <script src="backend.js?v=18"></script>
+  <script src="app.js?v=18"></script>
 </body>
 </html>
