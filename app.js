@@ -48,7 +48,9 @@
   $("#footInfo").textContent = [C.date, C.hours, C.room].filter(Boolean).join(" · ");
 
   /* ---------- 탭 ---------- */
-  const TABS = ["intro", "tutorial", "recipe", "reserve", "board", "qna", "review"];
+  const TABS = ["intro", "tutorial", "recipe", "reserve", "board", "qna", "review", "ask"];
+  const askCard = document.getElementById("askCard");
+  if (askCard && C.askUrl) { askCard.href = C.askUrl; document.getElementById("faqClaude").hidden = false; }
   function showTab() {
     const id = (location.hash || "#intro").slice(1);
     const valid = TABS.includes(id) ? id : "intro";
@@ -79,29 +81,41 @@
   window.addEventListener("resize", moveInd);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(moveInd);
 
-  // 떠오를 덩어리들 (안쪽 내용이 다시 그려져도 덩어리 자체는 그대로라 또 깜빡이지 않음)
-  const RV_SEL = ".page .wrap > *, .page > .bartenders, .page > .band, .page > .tri, .page > .videos";
-  let io = null;
-  if (!CALM && "IntersectionObserver" in window) {
-    document.documentElement.classList.add("motion-on");
-    io = new IntersectionObserver((ents) => {
-      const vis = ents.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-      vis.forEach((e, k) => {
-        e.target.style.setProperty("--d", Math.min(k, 6) * 90 + "ms"); // 한꺼번에 보이면 위에서부터 차례로
-        e.target.classList.add("in");
-        io.unobserve(e.target);
-      });
-    }, { rootMargin: "0px 0px -6% 0px", threshold: 0 });
+  // 떠오를 덩어리들. 예약·리뷰·Q&A처럼 데이터가 들어오는 목록은 움직임에서 빼서 언제나 바로 보이게 함
+  const RV_SEL = ".page .wrap > *, .page > .band, .page > .tri, .page > .videos";
+  const RV_SKIP = "#bartenders, #mine, #ticketList, #rounds, #qnaList, #rvList, .reviews, .ops, .admin-bar";
+  const MOTION = !CALM && !!window.requestAnimationFrame;
+  if (MOTION) document.documentElement.classList.add("motion-on");
+  // 화면에 들어왔는지는 스크롤할 때 직접 위치를 재서 판단 (브라우저마다 다르게 동작하는 기능에 기대지 않음)
+  const waiting = new Set();
+  function revealCheck() {
+    if (!waiting.size) return;
+    const vh = window.innerHeight || 800;
+    const ready = [...waiting].filter((el) => el.getBoundingClientRect().top < vh * 0.94);
+    ready.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).forEach((el, k) => {
+      el.style.setProperty("--d", Math.min(k, 6) * 90 + "ms"); // 한꺼번에 보이면 위에서부터 차례로
+      el.classList.add("in");
+      waiting.delete(el);
+    });
+  }
+  let rvRaf = 0;
+  const revealSoon = () => { if (!rvRaf) rvRaf = requestAnimationFrame(() => { rvRaf = 0; revealCheck(); }); };
+  if (MOTION) {
+    window.addEventListener("scroll", revealSoon, { passive: true });
+    window.addEventListener("resize", revealSoon);
+    setInterval(revealCheck, 600); // 혹시 놓친 게 있어도 곧 보이게
   }
   function replay(page) {
-    if (!io || !page) return;
+    if (!MOTION || !page) return;
+    waiting.clear();
     page.querySelectorAll(RV_SEL).forEach((el) => {
-      if (el.closest(".page") !== page) return;
+      if (el.closest(".page") !== page || el.matches(RV_SKIP)) return;
       el.classList.add("reveal");
       el.classList.remove("in");
       el.style.removeProperty("--d");
-      io.observe(el);
+      waiting.add(el);
     });
+    requestAnimationFrame(() => requestAnimationFrame(revealCheck));
   }
   window.addEventListener("hashchange", showTab);
   showTab();
@@ -182,7 +196,7 @@
   });
 
   /* ---------- 소개: 바텐더 ---------- */
-  let btSort = "no";
+  const btSort = "pop"; // 항상 인기순 (표가 같으면 원래 번호 순서)
   const VOTE_KEY = "gatchi-bar-vote"; // 이 기기에서 마지막으로 투표한 바텐더 (하트 표시용)
   const tally = () => {
     const t = {};
@@ -195,9 +209,8 @@
     const myVote = ls.get(VOTE_KEY);
     const vc = (b) => Math.max(0, Number(votes[b.id]) || 0);
     let list = all.map((b, i) => ({ b, i }));
-    if (btSort === "pop" && !admin) list = list.slice().sort((x, y) => vc(y.b) - vc(x.b) || x.i - y.i);
+    if (!admin) list = list.slice().sort((x, y) => vc(y.b) - vc(x.b) || x.i - y.i); // 관리자는 순서 편집 때문에 원래 순서
     const rankOf = (b) => 1 + all.filter((x) => vc(x) > vc(b)).length;
-    $("#btSort").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x.dataset.sort === btSort));
     if (!list.length) {
       $("#bartenders").innerHTML = [1, 2, 3, 4]
         .map((i) => `<div class="bt"><figure class="ph empty"><span class="ph-label">바텐더 ${i}</span></figure><p class="bt-nick muted">준비 중</p></div>`)
@@ -208,7 +221,7 @@
       .map(
         ({ b, i }) => `<div class="bt" data-bt="${esc(b.id)}">
           ${photo("bt_" + b.id, "바텐더 사진", 800)}
-          <div class="bt-row"><p class="bt-label">BARTENDER ${pad(i + 1)}${btSort === "pop" && vc(b) > 0 ? ` · <b class="bt-rank">${rankOf(b)}위</b>` : ""}</p>
+          <div class="bt-row"><p class="bt-label">BARTENDER ${pad(i + 1)}${vc(b) > 0 ? ` · <b class="bt-rank">${rankOf(b)}위</b>` : ""}</p>
             <button type="button" class="bt-vote${myVote === b.id ? " on" : ""}" data-vote="${esc(b.id)}" aria-label="투표">${myVote === b.id ? "♥" : "♡"} <span>${vc(b)}</span></button></div>
           ${admin
             ? `<input class="bt-input" type="text" maxlength="20" placeholder="닉네임 입력" value="${esc(b.nickname)}" data-nick="${esc(b.id)}">
@@ -216,6 +229,10 @@
                  <button type="button" class="link" data-move="${esc(b.id)}" data-dir="-1" ${i === 0 ? "disabled" : ""}>← 앞으로</button>
                  <button type="button" class="link" data-move="${esc(b.id)}" data-dir="1" ${i === list.length - 1 ? "disabled" : ""}>뒤로 →</button>
                  <button type="button" class="link danger" data-rmbt="${esc(b.id)}">삭제</button>
+               </div>
+               <div class="bt-vtools">표 <b>${vc(b)}</b>
+                 <button type="button" data-vdel="${esc(b.id)}" ${vc(b) ? "" : "disabled"} aria-label="표 하나 빼기">−1</button>
+                 <button type="button" data-vadd="${esc(b.id)}" aria-label="표 하나 더하기">+1</button>
                </div>`
             : `<p class="bt-nick">${b.nickname ? esc(b.nickname) : '<span class="muted">닉네임 준비 중</span>'}</p>`}
         </div>`
@@ -261,13 +278,24 @@
     }
   });
 
-  $("#btSort").addEventListener("click", (e) => {
-    const s = e.target.closest("[data-sort]");
-    if (!s) return;
-    btSort = s.dataset.sort;
-    renderBartenders();
-    $("#bartenders").scrollLeft = 0;
-    if (btSort === "pop" && admin) toast("관리자 모드에서는 순서 편집을 위해 번호순으로 보여요");
+  // 관리자: 표 직접 더하기/빼기 (테스트용)
+  $("#bartenders").addEventListener("click", async (e) => {
+    const add = e.target.closest("[data-vadd]"), del = e.target.closest("[data-vdel]");
+    if (!add && !del) return;
+    try {
+      if (add) {
+        await B.setItem("votes", "admin_" + rid(), { bt: add.dataset.vadd, round: 0, at: Date.now(), dev: "admin", admin: true });
+        toast("표를 하나 더했어요");
+      } else {
+        const id = del.dataset.vdel;
+        const mine = B.data.votes.filter((v) => v.bt === id);
+        if (!mine.length) return;
+        // 관리자가 더한 표부터, 그다음 가장 최근 표부터 뺌
+        mine.sort((a, b) => (b.admin ? 1 : 0) - (a.admin ? 1 : 0) || (b.at || 0) - (a.at || 0));
+        await B.deleteItem("votes", mine[0].id);
+        toast(mine[0].admin ? "관리자가 더한 표를 하나 뺐어요" : "가장 최근 표를 하나 뺐어요");
+      }
+    } catch (err) { console.error(err); toast("저장하지 못했어요. 다시 해 주세요"); }
   });
   $("#btVoteReset").addEventListener("click", (e) => {
     confirmTwice(e.currentTarget, "한 번 더 누르면 초기화", async () => {
@@ -874,6 +902,59 @@
     })
   );
 
+  /* ---------- 물어보기: 자주 묻는 질문 검색 ---------- */
+  const FAQ = C.faq || [];
+  const FCATS = ["전체", ...new Set(FAQ.map((f) => f.cat))];
+  let fCat = "전체";
+  const norm = (t) => String(t || "").toLowerCase().replace(/[?!.,~·'"()]/g, " ").replace(/\s+/g, " ").trim();
+  // 조사가 붙어도 찾히게: '예약은' → '예약'
+  const stem = (w) => w.replace(/(은|는|이|가|을|를|에|에서|으로|로|도|요|해요|하나요|나요|까요|돼요|되나요|인가요|이에요|예요)$/, "");
+  function timetable() {
+    return C.rounds.map((r) => `${r.no}라운드 ${r.start}–${r.end}` + (r.end === C.breakTime.start ? `\n${C.breakTime.label} ${C.breakTime.start}–${C.breakTime.end}` : "")).join("\n");
+  }
+  function faqScore(f, words) {
+    const hay = norm(f.q + " " + f.k + " " + f.a);
+    const keys = norm(f.k).split(" ");
+    let sc = 0;
+    words.forEach((w) => {
+      const s = stem(w);
+      if (!s) return;
+      if (norm(f.q).includes(s)) sc += 3;
+      else if (keys.some((k) => k && (k.includes(s) || s.includes(k)))) sc += 2;
+      else if (hay.includes(s)) sc += 1;
+    });
+    return sc;
+  }
+  function renderFaq() {
+    const STOP = ["뭐", "뭐예요", "뭔가요", "있어", "있어요", "있나요", "어떻게", "하는", "해", "좀", "제가", "저", "혹시", "궁금", "궁금해요", "알려", "주세요", "알려주세요"];
+    const words = norm($("#faqQ").value).split(" ").filter(Boolean);
+    const strong = words.filter((w) => !STOP.includes(w) && !STOP.includes(stem(w)));
+    let list = FAQ.map((f, i) => ({ f, i, sc: words.length ? faqScore(f, words) : 1 }));
+    if (fCat !== "전체") list = list.filter((x) => x.f.cat === fCat);
+    if (words.length) {
+      // 의미 있는 단어가 하나도 안 맞으면 결과 없음, 맞으면 가장 잘 맞는 것과 비슷한 것만
+      list = list.map((x) => ({ ...x, strong: strong.length ? faqScore(x.f, strong) : 0 })).filter((x) => x.strong > 0);
+      const top = Math.max(0, ...list.map((x) => x.sc));
+      list = list.filter((x) => x.sc >= top * 0.6).sort((a, b) => b.sc - a.sc || a.i - b.i);
+    }
+    $("#faqCats").innerHTML = FCATS.map((c) => `<button type="button" class="qcat${c === fCat ? " on" : ""}" data-fcat="${esc(c)}">${esc(c)}</button>`).join("");
+    $("#faqList").innerHTML = list.map((x, k) => `<details class="faq"${words.length && k === 0 ? " open" : ""}>
+        <summary><span class="faq-cat">${esc(x.f.cat)}</span>${esc(x.f.q)}</summary>
+        <div class="faq-a">${esc(x.f.a.replace("{시간표}", timetable()))}</div>
+      </details>`).join("");
+    $("#faqNone").querySelector("p").textContent = list.length ? "원하는 답이 없나요? 운영진에게 직접 물어봐 주세요." : "찾는 답이 없어요. 운영진에게 직접 물어봐 주세요.";
+    $("#faqNone").hidden = false;
+  }
+  $("#faqQ").addEventListener("input", renderFaq);
+  $("#faqQ").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } });
+  $("#faqCats").addEventListener("click", (e) => { const b = e.target.closest("[data-fcat]"); if (!b) return; fCat = b.dataset.fcat; renderFaq(); });
+  $("#faqToQna").addEventListener("click", () => {
+    const t = $("#faqQ").value.trim();
+    location.hash = "#qna";
+    setTimeout(() => { if (t) $("#qText").value = t; $("#qText").focus(); }, 200);
+  });
+  renderFaq();
+
   /* ---------- 운영 도구 (관리자) ---------- */
   // 도착 확인
   async function checkIn() {
@@ -1284,6 +1365,7 @@
     renderAdminBar();
     renderOps();
     renderLive();
+    if (document.activeElement !== $("#faqQ")) renderFaq();
     if (!$("#big").hidden) renderBig();
     if (!$("#award").hidden) renderAward();
   }

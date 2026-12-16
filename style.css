@@ -382,6 +382,7 @@ body.loading main { opacity: .4; }
 .rv-pick { display: grid; place-items: center; gap: 8px; border: 1px dashed var(--ink); min-height: 120px; padding: 12px; cursor: pointer; text-align: center; }
 .rv-pick input { display: none; }
 .rv-pick img { max-width: 100%; max-height: 260px; display: block; }
+.rv-pick img[hidden] { display: none; }
 .rv-pick span { font-size: 14px; color: var(--blue); font-weight: 600; }
 .reviews { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 16px; margin-top: 48px; border-top: 1px solid var(--line); padding-top: 24px; }
 @media (max-width: 900px) { .reviews { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -534,3 +535,45 @@ body.admin .board-tools .admin-only { display: inline-block; }
   .page.on { animation: none; }
   .nav-ind { transition: none; }
 }
+
+/* ---------- v13: 물어보기 탭 ---------- */
+.ask-card { display: block; max-width: 720px; margin: 28px 0 20px; color: inherit; text-decoration: none; }
+.ask-thumb { position: relative; display: flex; flex-direction: column; justify-content: flex-end; aspect-ratio: 16 / 9; background: var(--blue); color: #fff; padding: clamp(18px, 4vw, 36px); overflow: hidden; }
+.ask-small { font-size: 14px; opacity: .75; }
+.ask-big { font-size: clamp(30px, 6vw, 56px); font-weight: 300; line-height: 1.08; letter-spacing: -0.04em; margin-top: 6px; }
+.ask-play { position: absolute; top: 50%; left: 50%; width: 76px; height: 76px; margin: -38px 0 0 -38px; border-radius: 50%; background: rgba(255,255,255,.95); transition: transform .35s cubic-bezier(.22,1,.36,1); }
+.ask-play::after { content: ""; position: absolute; left: 31px; top: 24px; border-left: 22px solid var(--blue); border-top: 14px solid transparent; border-bottom: 14px solid transparent; }
+.ask-card:hover .ask-play, .ask-card:focus-visible .ask-play { transform: scale(1.08); }
+.ask-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; padding: 12px 2px 0; font-size: 16px; }
+.ask-meta .muted { font-size: 14px; }
+.ask-notes { max-width: 720px; padding-left: 18px; color: #444; font-size: 15px; }
+.ask-notes li { margin: 6px 0; }
+@media (max-width: 700px) { .ask-play { width: 60px; height: 60px; margin: -30px 0 0 -30px; } .ask-play::after { left: 24px; top: 18px; border-left-width: 18px; border-top-width: 12px; border-bottom-width: 12px; } }
+/* 재생 버튼은 오른쪽 아래, 글자와 안 겹치게 */
+.ask-play { top: auto; left: auto; right: clamp(18px, 4vw, 36px); bottom: clamp(18px, 4vw, 36px); margin: 0; }
+
+/* ---------- v14: 물어보기 = 자주 묻는 질문 검색 ---------- */
+.faq-search { margin: 24px 0 12px; }
+.faq-search input { width: 100%; min-height: 52px; border: 1px solid var(--ink); padding: 0 16px; font: inherit; font-size: 17px; background: #fff; -webkit-appearance: none; border-radius: 0; }
+.faq-search input:focus { outline: 2px solid var(--blue); outline-offset: 1px; }
+#faqList { border-top: 1px solid var(--ink); margin-top: 8px; }
+.faq { border-bottom: 1px solid var(--soft); }
+.faq summary { list-style: none; cursor: pointer; padding: 16px 32px 16px 0; position: relative; font-weight: 600; font-size: 16px; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; position: absolute; right: 4px; top: 13px; font-size: 22px; font-weight: 300; color: var(--blue); }
+.faq[open] summary::after { content: "−"; }
+.faq-cat { display: inline-block; font-size: 12px; font-weight: 600; color: var(--blue); border: 1px solid #d9bfc1; padding: 1px 6px; margin-right: 8px; vertical-align: 2px; }
+.faq-a { white-space: pre-line; padding: 0 0 18px; color: #333; line-height: 1.7; }
+.faq-none { border: 1px solid var(--soft); padding: 18px; margin-top: 16px; }
+.faq-none p { margin: 0 0 12px; }
+.faq-claude { margin-top: 28px; font-size: 14px; }
+.faq-claude a { color: var(--blue); }
+#faqCats { margin: 0 0 8px; border-top: 0; padding-top: 0; }
+
+/* ---------- v15: 바텐더 표 관리 ---------- */
+.bt-order-note { font-size: 13px; }
+.bt-vtools { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 14px; }
+.bt-vtools b { min-width: 24px; text-align: center; }
+.bt-vtools button { min-width: 44px; min-height: 36px; border: 1px solid var(--line); background: #fff; font: inherit; cursor: pointer; }
+.bt-vtools button:disabled { opacity: .35; cursor: default; }
+.bt-vtools button:active:not(:disabled) { background: var(--blue); color: #fff; }
