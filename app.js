@@ -1016,11 +1016,11 @@
     if (t === undefined && (location.hash === "#photo" || opts.mine)) loadThumb(p.id); // 사진첩을 열었을 때만 받기
     return t ? `<img src="${esc(t)}" alt="${esc(p.cap || "부스 사진")}" loading="lazy">` : `<span class="ph-wait">${t === "" ? "사진 없음" : "불러오는 중"}</span>`;
   }
-  // 앨범용 폴라로이드 카드
+  // 앨범 카드 (번호 + 메모)
   function polCard(p, k, big) {
-    return `<figure class="pol${big ? " pol-cover" : ""}" style="--tilt:${big ? -1.2 : [-2.2, 1.6, -1, 2.4, -1.8, 1.1][k % 6]}deg">
+    return `<figure class="pol${big ? " pol-cover" : ""}">
       <button type="button" class="pol-img" data-phopen="${esc(p.id)}" aria-label="사진 크게 보기">${phImg(p, {})}</button>
-      <figcaption>${esc(p.cap || "")}</figcaption>
+      <figcaption><i>${big ? "COVER" : String(k + 1).padStart(2, "0")}</i><span>${esc(p.cap || "")}</span></figcaption>
     </figure>`;
   }
   // 우리 팀 사진 / 관리자 목록용 카드
