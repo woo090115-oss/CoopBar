@@ -83,7 +83,7 @@
   const RV_SEL = ".page .wrap > *, .page > .bartenders, .page > .band, .page > .tri, .page > .videos";
   let io = null;
   if (!CALM && "IntersectionObserver" in window) {
-    document.documentElement.classList.add("rv-on");
+    document.documentElement.classList.add("motion-on");
     io = new IntersectionObserver((ents) => {
       const vis = ents.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
       vis.forEach((e, k) => {
@@ -97,7 +97,7 @@
     if (!io || !page) return;
     page.querySelectorAll(RV_SEL).forEach((el) => {
       if (el.closest(".page") !== page) return;
-      el.classList.add("rv");
+      el.classList.add("reveal");
       el.classList.remove("in");
       el.style.removeProperty("--d");
       io.observe(el);
