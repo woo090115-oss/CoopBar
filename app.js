@@ -58,6 +58,50 @@
     const nav = document.querySelector(".nav"), on = nav && nav.querySelector("a.on");
     if (nav && on && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = Math.max(0, on.offsetLeft - nav.offsetLeft - nav.clientWidth / 2 + on.offsetWidth / 2);
     requestAnimationFrame(() => window.scrollTo(0, 0));
+    moveInd();
+    replay(document.getElementById(valid));
+  }
+
+  /* ---------- 움직임: 스크롤하면 내용이 부드럽게 떠오르고, 탭을 바꾸면 다시 차르륵 ---------- */
+  const CALM = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches; // '동작 줄이기' 켠 폰은 움직임 없음
+  // 메뉴 밑줄이 지금 탭으로 미끄러지듯 이동
+  const navEl = document.querySelector(".nav");
+  const ind = document.createElement("i");
+  ind.className = "nav-ind";
+  navEl.appendChild(ind);
+  function moveInd() {
+    const on = navEl.querySelector("a.on");
+    if (!on) { ind.style.opacity = "0"; return; }
+    ind.style.opacity = "1";
+    ind.style.width = on.offsetWidth + "px";
+    ind.style.transform = `translateX(${on.offsetLeft}px)`;
+  }
+  window.addEventListener("resize", moveInd);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(moveInd);
+
+  // 떠오를 덩어리들 (안쪽 내용이 다시 그려져도 덩어리 자체는 그대로라 또 깜빡이지 않음)
+  const RV_SEL = ".page .wrap > *, .page > .bartenders, .page > .band, .page > .tri, .page > .videos";
+  let io = null;
+  if (!CALM && "IntersectionObserver" in window) {
+    document.documentElement.classList.add("rv-on");
+    io = new IntersectionObserver((ents) => {
+      const vis = ents.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+      vis.forEach((e, k) => {
+        e.target.style.setProperty("--d", Math.min(k, 6) * 90 + "ms"); // 한꺼번에 보이면 위에서부터 차례로
+        e.target.classList.add("in");
+        io.unobserve(e.target);
+      });
+    }, { rootMargin: "0px 0px -6% 0px", threshold: 0 });
+  }
+  function replay(page) {
+    if (!io || !page) return;
+    page.querySelectorAll(RV_SEL).forEach((el) => {
+      if (el.closest(".page") !== page) return;
+      el.classList.add("rv");
+      el.classList.remove("in");
+      el.style.removeProperty("--d");
+      io.observe(el);
+    });
   }
   window.addEventListener("hashchange", showTab);
   showTab();
