@@ -1316,17 +1316,40 @@
   );
 
   // 공지
+  // 지금 걸린 공지 목록 (예전 방식으로 띄운 공지 1개도 같이 보여 줌)
+  function noticeList() {
+    const S = B.data.settings, list = (S.notices || []).slice();
+    if (S.notice && S.notice.on && S.notice.text && !list.length) list.push({ id: "old", text: S.notice.text });
+    return list;
+  }
   $("#ntOn").addEventListener("click", async () => {
     const text = $("#ntText").value.trim();
     if (!text) { toast("공지 내용을 적어 주세요"); return; }
-    await B.updateSettings((S) => { S.notice = { text, on: true, at: Date.now() }; });
+    if (noticeList().length >= 5) { toast("공지는 5개까지예요. 하나를 내리고 추가해 주세요"); return; }
+    await B.updateSettings((S) => {
+      const list = noticeList();
+      list.push({ id: rid(), text, at: Date.now() });
+      S.notices = list;
+      S.notice = Object.assign({}, S.notice, { on: false });
+    });
     $("#ntText").value = "";
-    toast("공지를 띄웠어요. 모든 화면 위쪽에 보여요");
+    toast("공지를 걸었어요. 모든 화면 맨 위에 보여요");
   });
   $("#ntText").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("#ntOn").click(); } });
-  $("#ntOff").addEventListener("click", async () => {
-    await B.updateSettings((S) => { S.notice = Object.assign({}, S.notice, { on: false }); });
-    toast("공지를 내렸어요");
+  $("#ntList").addEventListener("click", async (e) => {
+    const up = e.target.closest("[data-ntup]"), del = e.target.closest("[data-ntdel]");
+    if (!up && !del) return;
+    const id = (up || del).dataset.ntup || (up || del).dataset.ntdel;
+    await B.updateSettings((S) => {
+      const list = noticeList();
+      const i = list.findIndex((n) => n.id === id);
+      if (i < 0) return;
+      if (del) list.splice(i, 1);
+      else if (i > 0) [list[i - 1], list[i]] = [list[i], list[i - 1]];
+      S.notices = list;
+      S.notice = Object.assign({}, S.notice, { on: false });
+    });
+    toast(del ? "공지를 내렸어요" : "위로 올렸어요");
   });
 
   // 만든 음료 수
@@ -1350,7 +1373,10 @@
     const d = delayNow();
     $("#delayNow").innerHTML = d ? `지금 <b class="red">${d}분 늦게</b> 진행 중으로 표시돼요` : "시간표대로 진행 중으로 표시돼요";
     const nt = S.notice || {};
-    $("#ntNow").innerHTML = nt.on && nt.text ? `띄운 공지: <b>${esc(nt.text)}</b>` : '<span class="muted">띄운 공지 없음</span>';
+    const nl = noticeList();
+    $("#ntList").innerHTML = nl.length ? nl.map((n, i) => `<li><span class="live-tag">공지</span><span class="nt-text">${esc(n.text)}</span>
+        <button type="button" data-ntup="${esc(n.id)}" ${i ? "" : "disabled"} aria-label="위로">↑</button>
+        <button type="button" class="danger" data-ntdel="${esc(n.id)}">내리기</button></li>`).join("") : '<li class="muted small">걸린 공지 없음</li>';
     const m = S.made || {};
     let tot = 0;
     $("#madeGrid").innerHTML = MENUS.map((name) => {
@@ -1363,9 +1389,9 @@
 
   /* ---------- 모든 화면 위쪽: 공지 + 진행 상황 ---------- */
   function renderLive() {
-    const nt = B.data.settings.notice || {};
+    const nl = noticeList();
     let html = "";
-    if (nt.on && nt.text) html += `<div class="live-notice"><span class="live-tag">공지</span>${esc(nt.text)}</div>`;
+    if (nl.length) html += `<div class="live-notices">${nl.map((n) => `<p><span class="live-tag">공지</span><span>${esc(n.text)}</span></p>`).join("")}${admin ? '<a class="live-edit" href="#board">공지 편집</a>' : ""}</div>`;
     if (isToday()) {
       const n = nowInfo();
       if (n.kind !== "closed") {

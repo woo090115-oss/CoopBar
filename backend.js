@@ -48,6 +48,7 @@ const Backend = (() => {
       votes: d.votes && typeof d.votes === "object" ? d.votes : {},
       // 당일 운영용
       notice: d.notice && typeof d.notice === "object" ? d.notice : { text: "", on: false },
+      notices: Array.isArray(d.notices) ? d.notices.filter((n) => n && n.text) : [], // 맨 위 공지 줄 여러 개 [{id, text, at}]
       shift: d.shift && typeof d.shift === "object" ? d.shift : {}, // 라운드별 지연(분): 시작·끝 모두 밀림
       ext: d.ext && typeof d.ext === "object" ? d.ext : {},       // 진행 중 라운드 끝만 늘림(분)
       made: d.made && typeof d.made === "object" ? d.made : {},   // 메뉴별 만든 잔 수

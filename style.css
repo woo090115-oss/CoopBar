@@ -650,3 +650,18 @@ body.admin .ph-admin { border-color: var(--blue); }
 .ph-mng { margin: 24px 0; }
 .ph-mng-title { font-size: 18px; margin: 0 0 4px; }
 .ph-cap { width: 100%; min-height: 40px; border: 1px solid var(--line); padding: 0 10px; font: inherit; font-size: 16px; }
+
+/* ---------- v20: 공지 배너 여러 줄 ---------- */
+.live { background: #f6f4f4; border-bottom: 1px solid #ececec; }
+.live > .live-notices { display: block; padding: 10px 20px; max-width: 1240px; margin: 0 auto; position: relative; }
+.live-notices p { margin: 0; padding: 3px 0; display: flex; align-items: baseline; gap: 10px; font-size: 15px; color: #222; line-height: 1.5; }
+.live .live-tag, .nt-list .live-tag { flex: none; background: var(--blue); color: #fff; border: 0; border-radius: 999px; font-size: 12px; font-weight: 700; padding: 2px 10px; }
+.live-edit { position: absolute; right: 20px; top: 10px; font-size: 13px; color: var(--blue); }
+.live > .live-now { background: #fff; border-top: 1px solid #ececec; }
+.nt-list { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 6px; }
+.nt-list li { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.nt-list .nt-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.nt-list button { min-width: 40px; min-height: 36px; border: 1px solid var(--line); background: #fff; font: inherit; font-size: 13px; cursor: pointer; padding: 0 10px; color: inherit; }
+.nt-list button:disabled { opacity: .35; cursor: default; }
+.nt-list .danger { color: var(--red); }
+@media (max-width: 600px) { .live > .live-notices { padding: 8px 16px; } .live-notices p { font-size: 14px; } .live-edit { position: static; display: inline-block; margin-top: 4px; } }
