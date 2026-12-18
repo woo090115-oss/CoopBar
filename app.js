@@ -555,9 +555,11 @@
       plain: `예약 여는 시각: ${same ? `모든 라운드 ${all}` : list}.`,
     };
   }
-  // 예약 탭 라운드 카드에 보이는 '이 라운드 바텐더'
+  // 예약 탭 라운드 카드에 보이는 '이 라운드 바텐더' (그 라운드가 속한 타임의 바텐더)
+  const timeOf = (no) => (C.times || []).find((t) => t.rounds.includes(Number(no)));
   function lineupIds(no) {
-    const ids = (B.data.settings.lineup || {})[no] || [];
+    const tm = timeOf(no);
+    const ids = (tm && (B.data.settings.lineup || {})[tm.name]) || [];
     const have = new Set(B.data.settings.bartenders.map((b) => b.id));
     return ids.filter((id) => have.has(id));
   }
@@ -1448,11 +1450,11 @@
     await setOpen({ [b.dataset.openreset]: null });
     toast(`${b.dataset.openreset}라운드를 자동으로 돌렸어요`);
   });
-  // 라운드별 바텐더 (관리자)
+  // 타임별 바텐더 (관리자)
   $("#luList").addEventListener("click", async (e) => {
-    const t = e.target.closest("[data-lu]"), cp = e.target.closest("[data-lucopy]");
+    const t = e.target.closest("[data-lu]");
     if (t) {
-      const no = t.dataset.lu, id = t.dataset.bt;
+      const no = t.dataset.lu, id = t.dataset.bt; // no = 타임 이름
       await B.updateSettings((S) => {
         const L = Object.assign({}, S.lineup), cur = (L[no] || []).slice();
         const i = cur.indexOf(id);
@@ -1462,18 +1464,6 @@
         L[no] = cur.sort((a, b) => order.indexOf(a) - order.indexOf(b));
         S.lineup = L;
       });
-      return;
-    }
-    if (cp) {
-      const no = Number(cp.dataset.lucopy);
-      const tm = (C.times || []).find((x) => x.rounds.includes(no));
-      if (!tm) return;
-      await B.updateSettings((S) => {
-        const L = Object.assign({}, S.lineup), src = (L[no] || []).slice();
-        tm.rounds.forEach((r) => (L[r] = src.slice()));
-        S.lineup = L;
-      });
-      toast(`${tm.name}(${tm.rounds.join("·")}라운드)에 같은 바텐더를 넣었어요`);
     }
   });
 
@@ -1490,13 +1480,14 @@
       }).join("");
       if (!$("#openAll").value) $("#openAll").value = toLocalInput(autoOpenMs(C.rounds[0]));
     }
-    // 라운드별 바텐더
+    // 타임별 바텐더
     const bts = B.data.settings.bartenders;
-    $("#luList").innerHTML = !bts.length ? '<p class="muted small">소개 탭에서 바텐더를 먼저 추가해 주세요.</p>' : C.rounds.map((cr) => {
-      const on = new Set(lineupIds(cr.no));
-      const tm = (C.times || []).find((x) => x.rounds.includes(cr.no));
-      return `<div class="lu-row"><b>${cr.no}라운드</b><div class="lu-chips">${bts.map((b) => `<button type="button" class="lu-chip ${on.has(b.id) ? "on" : ""}" data-lu="${cr.no}" data-bt="${esc(b.id)}">${esc(b.nickname || "바텐더")}</button>`).join("")}</div>
-        ${tm && tm.rounds.length > 1 ? `<button type="button" class="link small" data-lucopy="${cr.no}">${esc(tm.name)} 전체에 복사</button>` : ""}</div>`;
+    $("#luList").innerHTML = !bts.length ? '<p class="muted small">소개 탭에서 바텐더를 먼저 추가해 주세요.</p>' : (C.times || []).map((tm) => {
+      const on = new Set(lineupIds(tm.rounds[0]));
+      const first = C.rounds.find((r) => r.no === tm.rounds[0]), last = C.rounds.find((r) => r.no === tm.rounds[tm.rounds.length - 1]);
+      return `<div class="lu-row"><b>${esc(tm.name)}</b><span class="muted small lu-when">${tm.rounds[0]}~${tm.rounds[tm.rounds.length - 1]}라운드${first && last ? ` · ${first.start}–${last.end}` : ""}</span>
+        <div class="lu-chips">${bts.map((b) => `<button type="button" class="lu-chip ${on.has(b.id) ? "on" : ""}" data-lu="${esc(tm.name)}" data-bt="${esc(b.id)}">${esc(b.nickname || "바텐더")}</button>`).join("")}</div>
+        <span class="small">${on.size ? `${on.size}명` : '<span class="muted">아직 없음</span>'}</span></div>`;
     }).join("");
     const S = B.data.settings;
     const d = delayNow();

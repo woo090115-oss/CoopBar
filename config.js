@@ -83,7 +83,7 @@ const CONFIG = {
   ticketOpenBefore: 5,       // 라운드 시작 몇 분 전에 예약이 열리는지 (관리자가 오픈 시각을 따로 정하지 않은 라운드만)
   ticketCloseAfter: 0,       // 라운드 시작 몇 분 뒤에 예약이 닫히는지 (0 = 시작하면 닫힘)
   noshowAfter: 5,
-  // 타임 묶음 (라운드별 바텐더를 '같은 타임에 복사'할 때 씀)
+  // 타임 묶음 (타임별 바텐더 설정에 씀)
   times: [
     { name: "1타임", rounds: [1, 2, 3, 4] },
     { name: "2타임", rounds: [5, 6, 7] },
