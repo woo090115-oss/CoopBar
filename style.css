@@ -665,3 +665,20 @@ body.admin .ph-admin { border-color: var(--blue); }
 .nt-list button:disabled { opacity: .35; cursor: default; }
 .nt-list .danger { color: var(--red); }
 @media (max-width: 600px) { .live > .live-notices { padding: 8px 16px; } .live-notices p { font-size: 14px; } .live-edit { position: static; display: inline-block; margin-top: 4px; } }
+
+/* ---------- v21: 예약 오픈 시각 · 라운드별 바텐더 ---------- */
+body.admin .ops .op-wide { grid-column: 1 / -1; }
+.op-row input[type="datetime-local"] { flex: 0 1 240px; min-height: 44px; border: 1px solid var(--line); padding: 0 10px; font: inherit; font-size: 16px; background: #fff; }
+.open-list, .lu-list { display: grid; gap: 0; margin-top: 12px; border-top: 1px solid var(--soft); }
+.open-row, .lu-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 0; border-bottom: 1px solid var(--soft); }
+.open-row > b, .lu-row > b { width: 64px; flex: none; }
+.open-row input { min-height: 40px; border: 1px solid var(--line); padding: 0 8px; font: inherit; font-size: 16px; background: #fff; }
+.lu-chips { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 260px; }
+.lu-chip { border: 1px solid var(--line); background: #fff; padding: 6px 12px; min-height: 36px; font: inherit; font-size: 14px; cursor: pointer; border-radius: 999px; color: inherit; }
+.lu-chip.on { background: var(--blue); border-color: var(--blue); color: #fff; }
+/* 예약 탭 라운드 카드의 바텐더 */
+.tk-bt { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 13px; color: #444; }
+.tk-bt-ph { display: inline-flex; }
+.tk-bt-ph i { width: 24px; height: 24px; border-radius: 50%; background: #e8d5d6; border: 2px solid #fff; overflow: hidden; margin-left: -6px; display: inline-block; }
+.tk-bt-ph i:first-child { margin-left: 0; }
+.tk-bt-ph img { width: 100%; height: 100%; object-fit: cover; display: block; }

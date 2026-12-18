@@ -48,6 +48,8 @@ const Backend = (() => {
       votes: d.votes && typeof d.votes === "object" ? d.votes : {},
       // 당일 운영용
       notice: d.notice && typeof d.notice === "object" ? d.notice : { text: "", on: false },
+      openAt: d.openAt && typeof d.openAt === "object" ? d.openAt : {}, // 라운드별 예약 오픈 시각 직접 지정 {라운드: "2026-12-22T20:00"}
+      lineup: d.lineup && typeof d.lineup === "object" ? d.lineup : {}, // 라운드별 바텐더 {라운드: [바텐더id...]}
       notices: Array.isArray(d.notices) ? d.notices.filter((n) => n && n.text) : [], // 맨 위 공지 줄 여러 개 [{id, text, at}]
       shift: d.shift && typeof d.shift === "object" ? d.shift : {}, // 라운드별 지연(분): 시작·끝 모두 밀림
       ext: d.ext && typeof d.ext === "object" ? d.ext : {},       // 진행 중 라운드 끝만 늘림(분)

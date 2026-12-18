@@ -14,7 +14,7 @@
   <meta name="theme-color" content="#391214">
   <title>같이의 가치 in VoT</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
-  <link rel="stylesheet" href="style.css?v=20">
+  <link rel="stylesheet" href="style.css?v=21">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="icon" href="favicon.ico" sizes="any">
@@ -200,6 +200,17 @@
             <p class="muted small">모든 화면 맨 위에 '공지' 줄로 보여요. 여러 개 걸 수 있고(최대 5개), 위에 있는 것부터 보여요.</p>
             <div class="op-row"><input type="text" id="ntText" maxlength="80" placeholder="예) 4라운드는 5분 늦게 시작해요" autocomplete="off"><button class="btn-blue" id="ntOn">추가</button></div>
             <ul class="nt-list" id="ntList"></ul>
+          </div>
+          <div class="op op-wide">
+            <h3>예약 오픈 시각</h3>
+            <p class="muted small">비워 두면 자동이에요: 12월 23일, 라운드 시작 5분 전에 열려요. 날짜·시각을 넣으면 그때 열리고, 닫히는 건 언제나 라운드가 시작할 때예요.</p>
+            <div class="op-row"><input type="datetime-local" id="openAll" aria-label="모든 라운드 오픈 시각"><button class="btn-blue" id="openAllBtn">모든 라운드에 적용</button><button class="link" id="openAllReset">모두 자동으로</button></div>
+            <div class="open-list" id="openList"></div>
+          </div>
+          <div class="op op-wide">
+            <h3>라운드별 바텐더</h3>
+            <p class="muted small">이름을 누르면 그 라운드에 들어가요(다시 누르면 빠져요). 예약 탭의 라운드마다 보여서, 사람들이 보고 예약해요. 바텐더 이름·사진은 소개 탭에서 바꿔요.</p>
+            <div class="lu-list" id="luList"></div>
           </div>
           <div class="op op-made">
             <h3>만든 음료 <span class="muted small" id="madeTotal"></span></h3>
@@ -423,8 +434,8 @@
 
   <div class="toast" id="toast" hidden></div>
 
-  <script src="config.js?v=20"></script>
-  <script src="backend.js?v=20"></script>
-  <script src="app.js?v=20"></script>
+  <script src="config.js?v=21"></script>
+  <script src="backend.js?v=21"></script>
+  <script src="app.js?v=21"></script>
 </body>
 </html>

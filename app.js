@@ -489,19 +489,33 @@
   /* ---------- 예약 상태 계산 ---------- */
   const round = (no) => B.data.rounds[no] || { override: "auto", slots: Array(C.teamsPerRound).fill(null), rejected: [] };
   const seatsLeft = (r) => r.slots.filter((s) => !s).length;
+  /* 예약 여는 시각: 관리자가 정한 시각(settings.openAt)이 있으면 그것, 없으면 행사 당일 라운드 시작 n분 전 */
+  const dayMs = (dateStr, min) => { const [y, mo, d] = dateStr.split("-").map(Number); return new Date(y, mo - 1, d, Math.floor(min / 60), min % 60).getTime(); };
+  function parseLocal(v) { // "2026-12-22T20:00"
+    const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(v || "");
+    return m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5]).getTime() : null;
+  }
+  const customOpen = (no) => parseLocal((B.data.settings.openAt || {})[no]);
+  const autoOpenMs = (cr) => dayMs(C.eventDate, toMin(cr.start) - C.ticketOpenBefore);
+  const openMsOf = (cr) => customOpen(cr.no) || autoOpenMs(cr);
+  const WD = ["일", "월", "화", "수", "목", "금", "토"];
+  function whenText(ms, withDay) {
+    const d = new Date(ms), hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    const sameDay = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` === today();
+    return withDay || !sameDay ? `${d.getMonth() + 1}월 ${d.getDate()}일(${WD[d.getDay()]}) ${hm}` : hm;
+  }
   function ticketState(cfgRound, r) {
-    const start = toMin(cfgRound.start), end = toMin(cfgRound.end);
-    const openAt = start - C.ticketOpenBefore, closeAt = start + C.ticketCloseAfter;
-    const m = nowMin();
+    const start = toMin(cfgRound.start);
+    const openMs = openMsOf(cfgRound), closeMs = dayMs(C.eventDate, start + C.ticketCloseAfter), endMs = dayMs(C.eventDate, toMin(cfgRound.end));
+    const now = Date.now();
     let st;
     if (r.override === "open") st = "open";
-    else if (r.override === "closed") st = m >= end && today() === C.eventDate ? "ended" : "closed";
-    else if (today() !== C.eventDate) st = today() > C.eventDate ? "ended" : "notday";
-    else if (m < openAt) st = "before";
-    else if (m < closeAt) st = "open";
-    else st = m >= end ? "ended" : "closed";
+    else if (r.override === "closed") st = now >= endMs ? "ended" : "closed";
+    else if (now < openMs) st = new Date(openMs).toDateString() === new Date(now).toDateString() ? "before" : "notday";
+    else if (now < closeMs) st = "open";
+    else st = now >= endMs ? "ended" : "closed";
     if (st === "open" && seatsLeft(r) === 0) st = "full";
-    return { st, openAt, closeAt };
+    return { st, openMs, closeMs };
   }
   const myActive = () => {
     const out = [];
@@ -523,9 +537,44 @@
   const STATUS = ["확정", "도착", "완료", "노쇼"];
 
   /* ---------- 예약 탭 ---------- */
-  $("#reserveLead").innerHTML = `${esc(C.date)} 당일, 라운드마다 시작 ${C.ticketOpenBefore}분 전에 예약이 열려요. 먼저 누른 순서대로 라운드당 ${C.teamsPerRound}팀까지 확정돼요.`;
+  // 예약 여는 시각 안내 (관리자가 시각을 바꾸면 문구도 따라 바뀜)
+  function openRuleText() {
+    const custom = C.rounds.filter((cr) => customOpen(cr.no));
+    const close = C.ticketCloseAfter ? `시작 ${C.ticketCloseAfter}분 뒤에` : "라운드가 시작하면";
+    if (!custom.length) return {
+      lead: `${esc(C.date)} 당일, 라운드마다 시작 ${C.ticketOpenBefore}분 전에 예약이 열려요.`,
+      step: `<b>${esc(C.date)} 당일</b>에만 예약할 수 있어요. 라운드마다 <b>시작 ${C.ticketOpenBefore}분 전</b>에 예약 버튼이 열리고, ${close} 닫혀요.`,
+      plain: `${C.date} 당일, 라운드마다 시작 ${C.ticketOpenBefore}분 전에 예약이 열려요.`,
+    };
+    const same = new Set(C.rounds.map((cr) => openMsOf(cr))).size === 1;
+    const all = whenText(openMsOf(C.rounds[0]), true);
+    const list = C.rounds.map((cr) => `${cr.no}라운드 ${whenText(openMsOf(cr), true)}`).join(" / ");
+    return {
+      lead: same ? `모든 라운드 예약이 ${all}에 열려요.` : "라운드마다 예약 여는 시각이 달라요. 아래 각 라운드에 적힌 시각을 확인해 주세요.",
+      step: same ? `모든 라운드 예약이 <b>${all}</b>에 열리고, 각 라운드 예약은 ${close} 닫혀요.` : `라운드마다 <b>예약 여는 시각이 달라요</b>. 아래 라운드 목록에 시각이 적혀 있어요. 각 라운드 예약은 ${close} 닫혀요.`,
+      plain: `예약 여는 시각: ${same ? `모든 라운드 ${all}` : list}.`,
+    };
+  }
+  // 예약 탭 라운드 카드에 보이는 '이 라운드 바텐더'
+  function lineupIds(no) {
+    const ids = (B.data.settings.lineup || {})[no] || [];
+    const have = new Set(B.data.settings.bartenders.map((b) => b.id));
+    return ids.filter((id) => have.has(id));
+  }
+  function lineupHtml(no) {
+    const ids = lineupIds(no);
+    if (!ids.length) return "";
+    const bts = ids.map((id) => B.data.settings.bartenders.find((b) => b.id === id));
+    return `<span class="tk-bt"><span class="tk-bt-ph">${bts.map((b) => { const img = B.data.assets["bt_" + b.id]; return `<i>${img ? `<img src="${esc(img)}" alt="">` : ""}</i>`; }).join("")}</span><span>바텐더 ${bts.map((b) => esc(b.nickname || "바텐더")).join(" · ")}</span></span>`;
+  }
+  function renderReserveText() {
+    const t = openRuleText();
+    $("#reserveLead").innerHTML = `${t.lead} 먼저 누른 순서대로 라운드당 ${C.teamsPerRound}팀까지 확정돼요.`;
+    const first = $("#guideSteps").querySelector("li");
+    if (first) first.innerHTML = t.step;
+  }
   $("#guideSteps").innerHTML = [
-    `<b>${esc(C.date)} 당일</b>에만 예약할 수 있어요. 라운드마다 <b>시작 ${C.ticketOpenBefore}분 전</b>에 예약 버튼이 열리고, ${C.ticketCloseAfter ? `시작 ${C.ticketCloseAfter}분 뒤에` : "라운드가 시작하면"} 닫혀요.`,
+    "",
     `원하는 라운드의 <b>예약하기</b>를 누르고 <b>내 이름, 짝 이름, 팀코드(숫자 4자리)</b>를 적어요. 팀코드는 직접 정하고, 다른 팀이 쓰는 숫자는 쓸 수 없어요. 팀코드는 <b>오늘의 바텐더 투표</b>와 <b>사진첩</b>(우리 팀 사진 보기·저장)에서 쓰니 두 사람 모두 기억해 두세요.`,
     `<b>먼저 누른 순서대로</b> 라운드당 ${C.teamsPerRound}팀까지 확정돼요. 2인 1팀이고, 한 폰으로는 한 팀만 예약할 수 있어요.`,
     `예약이 되면 이 탭 위쪽 <b>내 예약</b> 카드에 라운드, 팀 번호, 팀코드가 나와요. 못 가게 되면 라운드 시작 전까지 <b>예약 취소하기</b>를 눌러 주세요.`,
@@ -615,16 +664,15 @@
   function renderTickets() {
     const hasMine = myActive().length > 0;
     $("#guideNeed").hidden = guideDone() || hasMine;
-    const sec = nowSec();
     $("#ticketList").innerHTML = C.rounds
       .map((cr) => {
         const r = round(cr.no);
-        const { st, openAt } = ticketState(cr, r);
+        const { st, openMs } = ticketState(cr, r);
         const left = seatsLeft(r);
         let label = "", btn = "";
         switch (st) {
-          case "notday": label = `${esc(C.date)} ${fmt(openAt)} 오픈`; break;
-          case "before": label = `${fmt(openAt)} 오픈 · <b class="blue">${countdown(openAt * 60 - sec)}</b>`; break;
+          case "notday": label = `${whenText(openMs, true)} 오픈`; break;
+          case "before": label = `${whenText(openMs)} 오픈 · <b class="blue">${countdown(Math.ceil((openMs - Date.now()) / 1000))}</b>`; break;
           case "open": label = `<b class="blue">예약 중</b> · ${left}자리 남음`; break;
           case "full": label = '<b class="red">마감</b>'; break;
           case "closed": label = "예약 닫힘"; break;
@@ -636,7 +684,7 @@
         const taken = r.slots.filter(Boolean).length;
         const dots = r.slots.map((s) => `<i class="${s ? "on" : ""}"></i>`).join("") + `<em>${taken}/${r.slots.length}팀</em>`;
         return `<div class="tk ${st}">
-          <div class="tk-l"><b>${cr.no}라운드</b><span class="muted">${cr.start}–${cr.end}</span></div>
+          <div class="tk-l"><b>${cr.no}라운드</b><span class="muted">${cr.start}–${cr.end}</span>${lineupHtml(cr.no)}</div>
           <div class="tk-m"><span class="tk-st">${label}</span><span class="seats" title="예약된 팀 수">${dots}</span></div>
           <div class="tk-r">${btn}</div>
         </div>${cr.end === C.breakTime.start ? `<div class="break-row">${C.breakTime.start}–${C.breakTime.end} ${esc(C.breakTime.label)}</div>` : ""}`;
@@ -793,7 +841,7 @@
         const ctrl = admin
           ? `<label class="ovr">예약
               <select data-ovr="${cr.no}">
-                <option value="auto" ${r.override === "auto" ? "selected" : ""}>자동 (${fmt(toMin(cr.start) - C.ticketOpenBefore)} 오픈)</option>
+                <option value="auto" ${r.override === "auto" ? "selected" : ""}>자동 (${whenText(openMsOf(cr), true)} 오픈)</option>
                 <option value="open" ${r.override === "open" ? "selected" : ""}>지금 열기</option>
                 <option value="closed" ${r.override === "closed" ? "selected" : ""}>닫기</option>
               </select></label>`
@@ -942,7 +990,7 @@
     $("#faqCats").innerHTML = FCATS.map((c) => `<button type="button" class="qcat${c === fCat ? " on" : ""}" data-fcat="${esc(c)}">${esc(c)}</button>`).join("");
     $("#faqList").innerHTML = list.map((x, k) => `<details class="faq"${words.length && k === 0 ? " open" : ""}>
         <summary><span class="faq-cat">${esc(x.f.cat)}</span>${esc(x.f.q)}</summary>
-        <div class="faq-a">${esc(x.f.a.replace("{시간표}", timetable()))}</div>
+        <div class="faq-a">${esc(x.f.a.replace("{시간표}", timetable()).replace("{예약오픈}", openRuleText().plain))}</div>
       </details>`).join("");
     $("#faqNone").querySelector("p").textContent = list.length ? "원하는 답이 없나요? 운영진에게 직접 물어봐 주세요." : "찾는 답이 없어요. 운영진에게 직접 물어봐 주세요.";
     $("#faqNone").hidden = false;
@@ -1367,8 +1415,89 @@
     })
   );
 
+  // 예약 오픈 시각 (관리자)
+  const toLocalInput = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  async function setOpen(map) {
+    await B.updateSettings((S) => { const o = Object.assign({}, S.openAt); Object.keys(map).forEach((k) => { if (map[k]) o[k] = map[k]; else delete o[k]; }); S.openAt = o; });
+  }
+  $("#openAllBtn").addEventListener("click", async () => {
+    const v = $("#openAll").value;
+    if (!parseLocal(v)) { toast("날짜와 시각을 골라 주세요"); return; }
+    const m = {}; C.rounds.forEach((cr) => (m[cr.no] = v));
+    await setOpen(m);
+    toast(`모든 라운드 예약을 ${whenText(parseLocal(v), true)}에 열어요`);
+  });
+  $("#openAllReset").addEventListener("click", (e) =>
+    confirmTwice(e.currentTarget, "한 번 더 누르면 모두 자동으로", async () => {
+      await B.updateSettings((S) => { S.openAt = {}; });
+      toast("모든 라운드를 자동(당일 시작 5분 전)으로 돌렸어요");
+    })
+  );
+  $("#openList").addEventListener("change", async (e) => {
+    const inp = e.target.closest("[data-open]");
+    if (!inp) return;
+    const v = inp.value;
+    if (v && !parseLocal(v)) return;
+    await setOpen({ [inp.dataset.open]: v || null });
+    toast(v ? `${inp.dataset.open}라운드 예약을 ${whenText(parseLocal(v), true)}에 열어요` : `${inp.dataset.open}라운드를 자동으로 돌렸어요`);
+    inp.blur();
+  });
+  $("#openList").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-openreset]");
+    if (!b) return;
+    await setOpen({ [b.dataset.openreset]: null });
+    toast(`${b.dataset.openreset}라운드를 자동으로 돌렸어요`);
+  });
+  // 라운드별 바텐더 (관리자)
+  $("#luList").addEventListener("click", async (e) => {
+    const t = e.target.closest("[data-lu]"), cp = e.target.closest("[data-lucopy]");
+    if (t) {
+      const no = t.dataset.lu, id = t.dataset.bt;
+      await B.updateSettings((S) => {
+        const L = Object.assign({}, S.lineup), cur = (L[no] || []).slice();
+        const i = cur.indexOf(id);
+        if (i >= 0) cur.splice(i, 1); else cur.push(id);
+        // 바텐더 목록 순서대로 정렬
+        const order = S.bartenders.map((b) => b.id);
+        L[no] = cur.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+        S.lineup = L;
+      });
+      return;
+    }
+    if (cp) {
+      const no = Number(cp.dataset.lucopy);
+      const tm = (C.times || []).find((x) => x.rounds.includes(no));
+      if (!tm) return;
+      await B.updateSettings((S) => {
+        const L = Object.assign({}, S.lineup), src = (L[no] || []).slice();
+        tm.rounds.forEach((r) => (L[r] = src.slice()));
+        S.lineup = L;
+      });
+      toast(`${tm.name}(${tm.rounds.join("·")}라운드)에 같은 바텐더를 넣었어요`);
+    }
+  });
+
   function renderOps() {
     if (!admin) return;
+    // 예약 오픈 시각 목록 (입력 중이면 건드리지 않음)
+    if (!$("#openList").contains(document.activeElement)) {
+      $("#openList").innerHTML = C.rounds.map((cr) => {
+        const c = (B.data.settings.openAt || {})[cr.no];
+        return `<div class="open-row"><b>${cr.no}라운드</b><span class="muted small">${cr.start} 시작</span>
+          <input type="datetime-local" data-open="${cr.no}" value="${esc(c || "")}" aria-label="${cr.no}라운드 오픈 시각">
+          <span class="small">${c ? `<b class="blue">${whenText(openMsOf(cr), true)} 오픈</b>` : `자동 · ${whenText(autoOpenMs(cr), true)}`}</span>
+          ${c ? `<button type="button" class="link" data-openreset="${cr.no}">자동으로</button>` : ""}</div>`;
+      }).join("");
+      if (!$("#openAll").value) $("#openAll").value = toLocalInput(autoOpenMs(C.rounds[0]));
+    }
+    // 라운드별 바텐더
+    const bts = B.data.settings.bartenders;
+    $("#luList").innerHTML = !bts.length ? '<p class="muted small">소개 탭에서 바텐더를 먼저 추가해 주세요.</p>' : C.rounds.map((cr) => {
+      const on = new Set(lineupIds(cr.no));
+      const tm = (C.times || []).find((x) => x.rounds.includes(cr.no));
+      return `<div class="lu-row"><b>${cr.no}라운드</b><div class="lu-chips">${bts.map((b) => `<button type="button" class="lu-chip ${on.has(b.id) ? "on" : ""}" data-lu="${cr.no}" data-bt="${esc(b.id)}">${esc(b.nickname || "바텐더")}</button>`).join("")}</div>
+        ${tm && tm.rounds.length > 1 ? `<button type="button" class="link small" data-lucopy="${cr.no}">${esc(tm.name)} 전체에 복사</button>` : ""}</div>`;
+    }).join("");
     const S = B.data.settings;
     const d = delayNow();
     $("#delayNow").innerHTML = d ? `지금 <b class="red">${d}분 늦게</b> 진행 중으로 표시돼요` : "시간표대로 진행 중으로 표시돼요";
@@ -1445,8 +1574,8 @@
       <div class="big-sub">${esc(t.sub)}</div>
       <div class="big-cards">${show
         .map((cr) => {
-          const r = round(cr.no), l = seatsLeft(r), { st, openAt } = ticketState(cr, r);
-          const sub = st === "open" ? "예약 중" : st === "before" || st === "notday" ? `${fmt(openAt)} 예약 오픈` : ST_LABEL[st];
+          const r = round(cr.no), l = seatsLeft(r), { st, openMs } = ticketState(cr, r);
+          const sub = st === "open" ? "예약 중" : st === "before" || st === "notday" ? `${whenText(openMs)} 예약 오픈` : ST_LABEL[st];
           return `<div class="big-card ${roundPhase(cr) === "cur" ? "cur" : ""}">
             <div class="bc-round">${cr.no}라운드</div><div class="bc-time">${cr.start}–${cr.end}</div>
             <div class="bc-left ${l <= 0 ? "full" : ""}">${l <= 0 ? "마감" : l + "자리"}</div>
@@ -1697,6 +1826,7 @@
     renderAdminBar();
     renderOps();
     renderLive();
+    renderReserveText();
     if (document.activeElement !== $("#faqQ")) renderFaq();
     once("ph", admin + JSON.stringify(B.data.photos) + (admin ? JSON.stringify(Object.keys(B.data.rounds).map((k) => B.data.rounds[k].slots.map((x) => x && x.code))) : ""), renderPhotos);
     if (!$("#big").hidden) renderBig();
